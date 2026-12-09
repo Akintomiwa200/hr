@@ -15,6 +15,7 @@
     "prestart": "node scripts/db-sync.mjs",
     "lint": "eslint .",
     "db:sync": "node scripts/db-sync.mjs",
+    "db:replicate": "node scripts/db-replicate.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",

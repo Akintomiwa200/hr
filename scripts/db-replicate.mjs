@@ -1,0 +1,105 @@
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+function loadEnvFile(name) {
+  const path = join(root, name);
+  if (!existsSync(path)) return;
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const separator = trimmed.indexOf("=");
+    if (separator <= 0) continue;
+    const key = trimmed.slice(0, separator).trim();
+    let value = trimmed.slice(separator + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+loadEnvFile(".env");
+loadEnvFile(".env.local");
+
+function run(command, args, password) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      stdio: "inherit",
+      windowsHide: true,
+      env: { ...process.env, PGPASSWORD: password },
+    });
+    child.once("error", reject);
+    child.once("close", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${command} exited with code ${code ?? "unknown"}`));
+    });
+  });
+}
+
+function databaseIdentity(connectionString) {
+  const url = new URL(connectionString);
+  return `${url.hostname.toLowerCase()}:${url.port || "5432"}/${url.pathname.replace(/^\//, "")}`;
+}
+
+function safeConnection(connectionString) {
+  const url = new URL(connectionString);
+  const password = decodeURIComponent(url.password);
+  url.password = "";
+  return { connectionString: url.toString(), password };
+}
+
+async function main() {
+  if (!process.argv.includes("--replace-target")) {
+    throw new Error("Refusing to copy: pass --replace-target to confirm that the secondary database may be overwritten.");
+  }
+
+  const source = process.env.DIRECT_URL || process.env.DATABASE_URL;
+  const targets = ["INDIRECT_INTERNAL_URL", "INDIRECT_EXTERNAL_URL"]
+    .filter((name) => process.env[name])
+    .map((name) => ({ name, url: process.env[name] }));
+  const selectedName = process.argv.find((arg) => arg.startsWith("--target="))?.slice("--target=".length);
+  let target;
+  if (selectedName) {
+    target = targets.find((entry) => entry.name === selectedName);
+    if (!target) {
+      throw new Error(`The selected target ${selectedName} is not set. Choose an INDIRECT_INTERNAL_URL or INDIRECT_EXTERNAL_URL present in .env.`);
+    }
+  } else if (targets.length === 1) {
+    target = targets[0];
+  } else if (targets.length > 1) {
+    throw new Error("Both indirect URLs are configured. Choose one explicitly with --target=INDIRECT_INTERNAL_URL or --target=INDIRECT_EXTERNAL_URL.");
+  } else if (process.env.SECONDARY_DATABASE_URL) {
+    target = { name: "SECONDARY_DATABASE_URL", url: process.env.SECONDARY_DATABASE_URL };
+  }
+
+  if (!source || !target) {
+    throw new Error("Set DATABASE_URL (or DIRECT_URL) and at least one of INDIRECT_INTERNAL_URL or INDIRECT_EXTERNAL_URL in .env.");
+  }
+  if (databaseIdentity(source) === databaseIdentity(target.url)) {
+    throw new Error("Source and secondary URLs point to the same database. No data was changed.");
+  }
+
+  const workDir = await mkdtemp(join(tmpdir(), "smart-hr-db-copy-"));
+  const dumpPath = join(workDir, "database.dump");
+  try {
+    const sourceConnection = safeConnection(source);
+    const targetConnection = safeConnection(target.url);
+    console.log("Creating a PostgreSQL snapshot from the current database...");
+    await run("pg_dump", ["--format=custom", "--no-owner", "--no-privileges", "--file", dumpPath, sourceConnection.connectionString], sourceConnection.password);
+    console.log(`Restoring the snapshot to ${target.name} (matching objects on the target will be replaced)...`);
+    await run("pg_restore", ["--clean", "--if-exists", "--no-owner", "--no-privileges", "--exit-on-error", "--dbname", targetConnection.connectionString, dumpPath], targetConnection.password);
+    console.log("Database copy completed.");
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+main().catch((error) => {
+  console.error(`[db-replicate] ${error.message}`);
+  process.exitCode = 1;
+});

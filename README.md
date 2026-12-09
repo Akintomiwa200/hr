@@ -71,6 +71,8 @@ corepack prepare pnpm@latest --activate
    ```env
    DATABASE_URL="postgresql://user:password@localhost:5432/smarthr?schema=public"
    DIRECT_URL="postgresql://user:password@localhost:5432/smarthr?schema=public"
+   INDIRECT_INTERNAL_URL="postgresql://user:password@backup-host:5432/smarthr?schema=public"
+   INDIRECT_EXTERNAL_URL="postgresql://user:password@backup-host:5432/smarthr?schema=public"
    JWT_SECRET="your-secure-jwt-secret"
    ```
 
@@ -106,8 +108,11 @@ Companies, departments, and staff are created directly within the application â€
 | `pnpm lint` | Run ESLint check |
 | `pnpm db:setup` | Sync schema and seed initial Super Admin |
 | `pnpm db:sync` | Sync Prisma schema migrations with database |
+| `pnpm db:replicate -- --replace-target` | Copy the current PostgreSQL database into an indirect database URL (replaces matching objects on the target) |
 | `pnpm db:push` | Push Prisma schema directly to database |
 | `pnpm db:generate` | Generate Prisma client |
+
+`DIRECT_URL` is Prisma's unpooled connection to the same primary database, not a second database. To make a one-time copy, set `INDIRECT_INTERNAL_URL` or `INDIRECT_EXTERNAL_URL` to the destination database and run `pnpm db:replicate -- --replace-target`. If both are configured, choose one explicitly, such as `pnpm db:replicate -- --target=INDIRECT_EXTERNAL_URL --replace-target`. The command requires the PostgreSQL `pg_dump` and `pg_restore` utilities. Review the target URL carefully: matching objects on the target will be replaced. For a later cutover, change `DATABASE_URL` (and `DIRECT_URL`, if used) to the destination database and run `pnpm db:sync` before starting the app. This is a snapshot copy, not continuous replication or automatic failover; use your database provider's managed replication/failover for live protection.
 
 ## License
 
