@@ -23,8 +23,8 @@ async function main() {
   const tables = await prisma.$queryRawUnsafe<
     { table_name: string; total: string; total_bytes: bigint }[]
   >(
-    `SELECT c.relname AS table_name,
-            pg_size_pretty(pg_total_relation_size(c.oid)) AS total,
+    `SELECT c.relname::text AS table_name,
+            pg_size_pretty(pg_total_relation_size(c.oid))::text AS total,
             pg_total_relation_size(c.oid) AS total_bytes
        FROM pg_class c
        JOIN pg_namespace n ON n.oid = c.relnamespace
