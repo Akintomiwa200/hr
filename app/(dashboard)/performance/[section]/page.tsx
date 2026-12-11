@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { hasRole, PERFORMANCE_VIEW_ROLES } from "@/lib/roles";
+import { hasRole, PERFORMANCE_ADMIN_ROLES, PERFORMANCE_VIEW_ROLES } from "@/lib/roles";
 import { canManageOrgContent, canManagePerformance } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui";
@@ -29,8 +29,8 @@ export default async function PerformanceSectionPage({ params }: { params: Promi
   const { section } = await params;
 
   if (["promotions", "salary-increments", "approvals"].includes(section)) {
+    if (!hasRole(session.role, PERFORMANCE_ADMIN_ROLES)) redirect("/dashboard");
     const mode = section === "promotions" ? "PROMOTION" : section === "salary-increments" ? "SALARY_INCREMENT" : "APPROVALS";
-    if (mode === "APPROVALS" && !hasRole(session.role, ["COMPANY_ADMIN", "HR"])) redirect("/dashboard");
     const title = mode === "PROMOTION" ? "Promotion Recommendations" : mode === "SALARY_INCREMENT" ? "Salary Increment Requests" : "Approval Workflows";
     return <div className="space-y-5"><PageLiveRefresh types={["staff_review_updated"]} /><PageHeader title={title} description={mode === "APPROVALS" ? "Review and approve or reject pending staff change requests." : "Submit and track staff change requests within your authorized scope."} /><StaffChangesHub mode={mode} title={title} /></div>;
   }

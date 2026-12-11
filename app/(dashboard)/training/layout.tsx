@@ -3,7 +3,6 @@ import { getSession } from "@/lib/auth";
 import {
   PERFORMANCE_VIEW_ROLES,
   canCreateLearning,
-  canManageLearning,
   hasRole,
   roleLabel,
 } from "@/lib/roles";
@@ -23,7 +22,6 @@ export default async function TrainingLayout({
       <LearningWorkspaceNav
         roleLabel={roleLabel(session.role)}
         isCreator={canCreateLearning(session.role)}
-        isManager={canManageLearning(session.role)}
       />
       {children}
     </div>

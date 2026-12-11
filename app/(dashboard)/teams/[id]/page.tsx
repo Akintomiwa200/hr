@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { getOrgChartData, getDepartmentOrgTree } from "@/lib/org-chart-data";
 import { getTeamDetailData } from "@/lib/teams-data";
 import { getCompanyScope } from "@/lib/company-scope";
-import { canManageEmployees } from "@/lib/roles";
+import { TEAM_MANAGEMENT_ROLES, canManageEmployees, hasRole } from "@/lib/roles";
 import { DepartmentDetailModule } from "@/components/departments/department-detail-module";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
 
@@ -14,6 +14,7 @@ export default async function TeamDetailPage({
 }) {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (!hasRole(session.role, TEAM_MANAGEMENT_ROLES)) redirect("/dashboard");
 
   const { id } = await params;
   const scope = getCompanyScope(session);

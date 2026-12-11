@@ -33,6 +33,13 @@ export const PEOPLE_DIRECTORY_ROLES: Role[] = [
   "MANAGER",
 ];
 
+/**
+ * Team Management workspace. Managers keep their own people through the
+ * Employees directory, but the company-wide Teams view stays with HR and the
+ * Company Admin.
+ */
+export const TEAM_MANAGEMENT_ROLES: Role[] = ["COMPANY_ADMIN", "HR"];
+
 /** Can open people pages — employees/supervisors may only open their own profile. */
 export const PEOPLE_VIEW_ROLES: Role[] = [
   ...PEOPLE_DIRECTORY_ROLES,
@@ -51,13 +58,8 @@ export const LINE_MANAGER_ROLES: Role[] = [
   "SUPERVISOR",
 ];
 
-export const ORG_CHART_ROLES: Role[] = [
-  "COMPANY_ADMIN",
-  "HR",
-  "MANAGER",
-  "SUPERVISOR",
-  "EMPLOYEE",
-];
+/** Company-wide org chart. Managers keep team views in Employees; the full chart is HR/admin. */
+export const ORG_CHART_ROLES: Role[] = ["COMPANY_ADMIN", "HR"];
 
 export const LEAVE_APPROVER_ROLES: Role[] = [
   "COMPANY_ADMIN",
@@ -149,10 +151,10 @@ export const SETTINGS_ROLES: Role[] = ALL_ROLES;
 export const SUPER_ADMIN_ONLY: Role[] = ["SUPER_ADMIN"];
 export const SUPERVISOR_ROLES: Role[] = ["SUPERVISOR"];
 
-/** Full org-wide reports (HR analytics). */
+/** Full org-wide reports (HR analytics) — HR and Company Admin only. */
 export const REPORTS_ADMIN_ROLES: Role[] = ["COMPANY_ADMIN", "HR"];
-/** Team-scoped reports for managers/supervisors. */
-export const REPORTS_TEAM_ROLES: Role[] = ["MANAGER"];
+/** Team report routes are reserved for HR/admin; managers no longer open HR Metrics. */
+export const REPORTS_TEAM_ROLES: Role[] = [];
 /** Managers, HR and company admins can keep their own daily reporting workspace. */
 export const DAILY_REPORTING_ROLES: Role[] = ["COMPANY_ADMIN", "MANAGER", "HR"];
 

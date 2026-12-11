@@ -50,6 +50,7 @@ import {
   SUBSCRIPTION_ADMIN_ROLES,
   SUPER_ADMIN_ONLY,
   SUPPORT_ROLES,
+  TEAM_MANAGEMENT_ROLES,
   hasRole,
 } from "@/lib/roles";
 
@@ -141,7 +142,7 @@ export const appFeatures: AppFeature[] = [
     href: "/teams",
     section: "People",
     icon: UsersRound,
-    roles: PEOPLE_VIEW_ROLES,
+    roles: TEAM_MANAGEMENT_ROLES,
     helpSlug: "teams",
   },
   {

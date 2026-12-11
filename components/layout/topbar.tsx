@@ -29,7 +29,13 @@ import { Avatar } from "@/components/ui";
 import { getPageTitle } from "@/lib/dashboard-nav";
 import { useNavSummary } from "@/components/layout/nav-provider";
 import { formatRelativeTime, fullName } from "@/lib/utils";
-import { canManageOrgContent, roleLabel } from "@/lib/roles";
+import {
+  PEOPLE_DIRECTORY_ROLES,
+  TEAM_MANAGEMENT_ROLES,
+  canManageOrgContent,
+  hasRole,
+  roleLabel,
+} from "@/lib/roles";
 import type { Role } from "@prisma/client";
 import type { NavNotification } from "@/lib/nav-summary-types";
 
@@ -367,13 +373,23 @@ function TeamQuickMenu({ role }: { role: Role }) {
         <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-gray-100 rounded-xl shadow-xl z-50 overflow-hidden">
           <div className="px-3 py-2.5 border-b border-gray-100 flex items-center justify-between">
             <p className="text-[12px] font-semibold text-gray-900">Your team</p>
-            <Link
-              href="/teams"
-              className="text-[11px] font-medium text-brand-600 hover:underline"
-              onClick={() => setOpen(false)}
-            >
-              View all
-            </Link>
+            {hasRole(role, TEAM_MANAGEMENT_ROLES) ? (
+              <Link
+                href="/teams"
+                className="text-[11px] font-medium text-brand-600 hover:underline"
+                onClick={() => setOpen(false)}
+              >
+                View all
+              </Link>
+            ) : hasRole(role, PEOPLE_DIRECTORY_ROLES) ? (
+              <Link
+                href="/employees"
+                className="text-[11px] font-medium text-brand-600 hover:underline"
+                onClick={() => setOpen(false)}
+              >
+                View all
+              </Link>
+            ) : null}
           </div>
           <ul className="max-h-64 overflow-y-auto py-1">
             {members.map((member) => (

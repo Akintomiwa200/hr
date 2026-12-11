@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { canManageDepartments } from "@/lib/roles";
+import { ORG_CHART_ROLES, canManageDepartments, hasRole } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { getOrgChartData } from "@/lib/org-chart-data";
 import {
@@ -19,6 +19,7 @@ export default async function DepartmentsPage({
 }) {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (!hasRole(session.role, ORG_CHART_ROLES)) redirect("/dashboard");
 
   const params = await searchParams;
   const scope = getCompanyScope(session);

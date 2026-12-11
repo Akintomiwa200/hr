@@ -52,7 +52,9 @@ import {
   LOAN_VIEW_ROLES,
   PEOPLE_ADMIN_ROLES,
   PEOPLE_DIRECTORY_ROLES,
+  PERFORMANCE_ADMIN_ROLES,
   PERFORMANCE_VIEW_ROLES,
+  TEAM_MANAGEMENT_ROLES,
   LEARNING_CREATOR_ROLES,
   LEARNING_MANAGER_ROLES,
   CONTENT_ADMIN_ROLES,
@@ -145,7 +147,7 @@ export const dashboardNavSections: NavSection[] = [
         label: "Team Management",
         pageTitle: "Team Management",
         icon: UsersRound,
-        roles: PEOPLE_DIRECTORY_ROLES,
+        roles: TEAM_MANAGEMENT_ROLES,
       },
       {
         id: "logbook",
@@ -409,7 +411,7 @@ export const dashboardNavSections: NavSection[] = [
               { id: "skills-competencies", href: "/training/skills", label: "Skills & Competencies", pageTitle: "Skills & Competencies", roles: PERFORMANCE_VIEW_ROLES },
               { id: "certifications-licenses", href: "/training/certifications", label: "Certifications & Licenses", pageTitle: "Certifications & Licenses", roles: PERFORMANCE_VIEW_ROLES },
               { id: "training-requests", href: "/training/requests", label: "Training Requests", pageTitle: "Training Requests", roles: PERFORMANCE_VIEW_ROLES },
-              { id: "training-assignments", href: "/training/assignments", label: "Training Assignments", pageTitle: "Training Assignments", roles: LEARNING_MANAGER_ROLES },
+              { id: "training-assignments", href: "/training/assignments", label: "Training Assignments", pageTitle: "Training Assignments", roles: LEARNING_CREATOR_ROLES },
               {
                 id: "creator-studio",
                 href: "/training/creator",
@@ -446,8 +448,8 @@ export const dashboardNavSections: NavSection[] = [
             roles: PERFORMANCE_VIEW_ROLES,
             subItems: [
               { id: "performance-review-forms", href: "/performance/review-forms", label: "Performance Review Forms", pageTitle: "Performance Review Forms", roles: PERFORMANCE_VIEW_ROLES },
-              { id: "promotion-recommendations", href: "/performance/promotions", label: "Promotion Recommendations", pageTitle: "Promotion Recommendations", roles: PERFORMANCE_VIEW_ROLES },
-              { id: "salary-increment-requests", href: "/performance/salary-increments", label: "Salary Increment Requests", pageTitle: "Salary Increment Requests", roles: PERFORMANCE_VIEW_ROLES },
+              { id: "promotion-recommendations", href: "/performance/promotions", label: "Promotion Recommendations", pageTitle: "Promotion Recommendations", roles: PERFORMANCE_ADMIN_ROLES },
+              { id: "salary-increment-requests", href: "/performance/salary-increments", label: "Salary Increment Requests", pageTitle: "Salary Increment Requests", roles: PERFORMANCE_ADMIN_ROLES },
               { id: "approval-workflows", href: "/performance/approvals", label: "Approval Workflows", pageTitle: "Approval Workflows", roles: ["COMPANY_ADMIN", "HR"] },
             ],
           },
@@ -703,7 +705,7 @@ export const employeeNavSections: NavSection[] = [
               { id: "skills-competencies", href: "/training/skills", label: "Skills & Competencies", pageTitle: "Skills & Competencies", roles: PERFORMANCE_VIEW_ROLES },
               { id: "certifications-licenses", href: "/training/certifications", label: "Certifications & Licenses", pageTitle: "Certifications & Licenses", roles: PERFORMANCE_VIEW_ROLES },
               { id: "training-requests", href: "/training/requests", label: "Training Requests", pageTitle: "Training Requests", roles: PERFORMANCE_VIEW_ROLES },
-              { id: "training-assignments", href: "/training/assignments", label: "Training Assignments", pageTitle: "Training Assignments", roles: LEARNING_MANAGER_ROLES },
+              { id: "training-assignments", href: "/training/assignments", label: "Training Assignments", pageTitle: "Training Assignments", roles: LEARNING_CREATOR_ROLES },
               {
                 id: "creator-studio",
                 href: "/training/creator",
@@ -732,8 +734,8 @@ export const employeeNavSections: NavSection[] = [
             id: "staff-reviews-changes", href: "/performance/staff-changes", label: "Staff Reviews & Changes", pageTitle: "Staff Reviews & Changes", roles: PERFORMANCE_VIEW_ROLES,
             subItems: [
               { id: "performance-review-forms", href: "/performance/review-forms", label: "Performance Review Forms", pageTitle: "Performance Review Forms", roles: PERFORMANCE_VIEW_ROLES },
-              { id: "promotion-recommendations", href: "/performance/promotions", label: "Promotion Recommendations", pageTitle: "Promotion Recommendations", roles: PERFORMANCE_VIEW_ROLES },
-              { id: "salary-increment-requests", href: "/performance/salary-increments", label: "Salary Increment Requests", pageTitle: "Salary Increment Requests", roles: PERFORMANCE_VIEW_ROLES },
+              { id: "promotion-recommendations", href: "/performance/promotions", label: "Promotion Recommendations", pageTitle: "Promotion Recommendations", roles: PERFORMANCE_ADMIN_ROLES },
+              { id: "salary-increment-requests", href: "/performance/salary-increments", label: "Salary Increment Requests", pageTitle: "Salary Increment Requests", roles: PERFORMANCE_ADMIN_ROLES },
               { id: "approval-workflows", href: "/performance/approvals", label: "Approval Workflows", pageTitle: "Approval Workflows", roles: ["COMPANY_ADMIN", "HR"] },
             ],
           },

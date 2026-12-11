@@ -46,11 +46,9 @@ const CREATOR_ITEMS: NavItem[] = [
 export function LearningWorkspaceNav({
   roleLabel,
   isCreator,
-  isManager,
 }: {
   roleLabel: string;
   isCreator: boolean;
-  isManager: boolean;
 }) {
   const pathname = usePathname();
   const [connected] = useLiveState();
@@ -97,20 +95,17 @@ export function LearningWorkspaceNav({
         ))}
       </div>
 
-      {(isManager || isCreator) && (
+      {isCreator && (
         <div className="flex flex-wrap items-center gap-1 border-t border-gray-100 pt-2">
           <span className="px-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
-            {isCreator ? "Create & manage" : "Manage team"}
+            Create & manage
           </span>
-          {MANAGE_ITEMS.filter((item) => isCreator || item.href !== "/training/creator").map(
-            (item) => (
-              <NavLink key={item.href} item={item} active={active(item.href)} />
-            )
-          )}
-          {isCreator &&
-            CREATOR_ITEMS.map((item) => (
-              <NavLink key={item.href} item={item} active={active(item.href)} />
-            ))}
+          {MANAGE_ITEMS.map((item) => (
+            <NavLink key={item.href} item={item} active={active(item.href)} />
+          ))}
+          {CREATOR_ITEMS.map((item) => (
+            <NavLink key={item.href} item={item} active={active(item.href)} />
+          ))}
         </div>
       )}
     </div>
