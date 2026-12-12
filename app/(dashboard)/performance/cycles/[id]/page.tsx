@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { canManagePerformance } from "@/lib/roles";
+import { canAccessNavItem } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { parseJsonArray } from "@/lib/performance/access";
 import { getPerformanceSettings } from "@/lib/performance/settings";
@@ -15,7 +16,14 @@ export default async function CycleDetailPage({
 }) {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.role === "EMPLOYEE" || session.role === "SUPERVISOR") redirect("/performance");
+  const roleAllowedCycles =
+    session.role !== "EMPLOYEE" && session.role !== "SUPERVISOR";
+  if (!canAccessNavItem(session, "review-cycle-setup", roleAllowedCycles))
+    redirect("/performance");
+
+  const canManage = Array.isArray(session.permissions)
+    ? session.permissions.includes("review-cycle-setup")
+    : canManagePerformance(session.role);
 
   const { id } = await params;
   const scope = getCompanyScope(session);
@@ -25,7 +33,7 @@ export default async function CycleDetailPage({
     include: {
       kpis: { include: { kpi: true } },
       appraisals: {
-        where: canManagePerformance(session.role) ? undefined : {
+        where: canManage ? undefined : {
           OR: [
             { employeeId: session.employeeId ?? "__none__" },
             { managerId: session.employeeId ?? "__none__" },
@@ -61,7 +69,7 @@ export default async function CycleDetailPage({
       />
       <CycleDetailModule
         cycle={cycle}
-        canManage={canManagePerformance(session.role)}
+        canManage={canManage}
         ratingScaleMax={settings.ratingScaleMax}
         departments={departments}
       />

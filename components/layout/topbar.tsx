@@ -521,6 +521,7 @@ export function TopBar({
   lastName,
   userEmail,
   role,
+  permissions,
   employeeId,
   avatarUrl,
   onToggleSidebar,
@@ -531,6 +532,7 @@ export function TopBar({
   lastName: string;
   userEmail: string;
   role: Role;
+  permissions?: string[];
   employeeId?: string | null;
   avatarUrl?: string | null;
   onToggleSidebar?: () => void;
@@ -540,7 +542,7 @@ export function TopBar({
   const pathname = usePathname();
   const router = useRouter();
   const { summary, live } = useNavSummary();
-  const pageTitle = getPageTitle(pathname, role);
+  const pageTitle = getPageTitle(pathname, role, permissions);
   const [quickSearch, setQuickSearch] = useState("");
 
   const handleQuickSearch = (e: React.FormEvent) => {

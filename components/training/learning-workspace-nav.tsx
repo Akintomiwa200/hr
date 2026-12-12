@@ -20,38 +20,49 @@ import {
 import { useRealtimeStatus } from "@/hooks/use-app-events";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string; icon: typeof BookOpen };
+type NavItem = { id: string; href: string; label: string; icon: typeof BookOpen };
 
 const LEARN_ITEMS: NavItem[] = [
-  { href: "/training", label: "Overview", icon: LayoutDashboard },
-  { href: "/training/catalog", label: "Course catalog", icon: LibraryBig },
-  { href: "/training/my-learning", label: "My learning", icon: GraduationCap },
-  { href: "/training/paths", label: "Learning paths", icon: Route },
-  { href: "/training/skills", label: "Skills", icon: Sparkles },
-  { href: "/training/certifications", label: "Certifications", icon: FileBadge2 },
-  { href: "/training/requests", label: "Training requests", icon: ClipboardCheck },
+  { id: "training-overview", href: "/training", label: "Overview", icon: LayoutDashboard },
+  { id: "course-catalog", href: "/training/catalog", label: "Course catalog", icon: LibraryBig },
+  { id: "my-learning", href: "/training/my-learning", label: "My learning", icon: GraduationCap },
+  { id: "learning-paths", href: "/training/paths", label: "Learning paths", icon: Route },
+  { id: "skills-competencies", href: "/training/skills", label: "Skills", icon: Sparkles },
+  { id: "certifications-licenses", href: "/training/certifications", label: "Certifications", icon: FileBadge2 },
+  { id: "training-requests", href: "/training/requests", label: "Training requests", icon: ClipboardCheck },
 ];
 
 const MANAGE_ITEMS: NavItem[] = [
-  { href: "/training/assignments", label: "Assignments", icon: UserRoundCheck },
-  { href: "/training/creator", label: "Creator studio", icon: Wrench },
+  { id: "training-assignments", href: "/training/assignments", label: "Assignments", icon: UserRoundCheck },
+  { id: "creator-studio", href: "/training/creator", label: "Creator studio", icon: Wrench },
 ];
 
 const CREATOR_ITEMS: NavItem[] = [
-  { href: "/training/creator/courses", label: "Course manager", icon: BookOpen },
-  { href: "/training/creator/paths", label: "Path builder", icon: Compass },
-  { href: "/training/creator/analytics", label: "Analytics", icon: BarChart3 },
+  { id: "creator-courses", href: "/training/creator/courses", label: "Course manager", icon: BookOpen },
+  { id: "creator-paths", href: "/training/creator/paths", label: "Path builder", icon: Compass },
+  { id: "creator-analytics", href: "/training/creator/analytics", label: "Analytics", icon: BarChart3 },
 ];
 
 export function LearningWorkspaceNav({
   roleLabel,
   isCreator,
+  permissions,
 }: {
   roleLabel: string;
   isCreator: boolean;
+  permissions?: string[];
 }) {
   const pathname = usePathname();
   const [connected] = useLiveState();
+
+  const allowed = (id: string) =>
+    !Array.isArray(permissions) || permissions.includes(id);
+  const learnItems = LEARN_ITEMS.filter((item) => allowed(item.id));
+  const manageItems = MANAGE_ITEMS.filter((item) => allowed(item.id));
+  const creatorItems = CREATOR_ITEMS.filter((item) => allowed(item.id));
+  const showCreator = Array.isArray(permissions)
+    ? manageItems.length + creatorItems.length > 0
+    : isCreator;
 
   const active = (href: string) =>
     href === "/training" ? pathname === href : pathname.startsWith(href);
@@ -65,7 +76,7 @@ export function LearningWorkspaceNav({
           <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-violet-700">
             {roleLabel}
           </span>
-          {isCreator && (
+          {showCreator && (
             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-amber-700">
               Creator mode
             </span>
@@ -90,20 +101,20 @@ export function LearningWorkspaceNav({
       </div>
 
       <div className="flex flex-wrap items-center gap-1">
-        {LEARN_ITEMS.map((item) => (
+        {learnItems.map((item) => (
           <NavLink key={item.href} item={item} active={active(item.href)} />
         ))}
       </div>
 
-      {isCreator && (
+      {showCreator && (
         <div className="flex flex-wrap items-center gap-1 border-t border-gray-100 pt-2">
           <span className="px-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
             Create & manage
           </span>
-          {MANAGE_ITEMS.map((item) => (
+          {manageItems.map((item) => (
             <NavLink key={item.href} item={item} active={active(item.href)} />
           ))}
-          {CREATOR_ITEMS.map((item) => (
+          {creatorItems.map((item) => (
             <NavLink key={item.href} item={item} active={active(item.href)} />
           ))}
         </div>

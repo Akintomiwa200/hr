@@ -39,6 +39,7 @@ export function DashboardShell({
   bonusesEnabled = false,
   chatEnabled = false,
   platformContext = false,
+  permissions,
   children,
 }: {
   role: Role;
@@ -54,6 +55,7 @@ export function DashboardShell({
   bonusesEnabled?: boolean;
   chatEnabled?: boolean;
   platformContext?: boolean;
+  permissions?: string[];
   children: React.ReactNode;
 }) {
   const isMobile = useIsMobile();
@@ -112,6 +114,7 @@ export function DashboardShell({
 
           <Sidebar
             role={role}
+            permissions={permissions}
             userName={userName}
             userEmail={userEmail}
             avatarUrl={avatarUrl}
@@ -133,6 +136,7 @@ export function DashboardShell({
               lastName={lastName}
               userEmail={userEmail}
               role={role}
+              permissions={permissions}
               employeeId={employeeId}
               avatarUrl={avatarUrl}
               sidebarCollapsed={isMobile ? !mobileOpen : sidebarCollapsed}

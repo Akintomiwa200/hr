@@ -15,6 +15,12 @@ import { Dialog } from "@/components/ui/dialog";
 import Link from "next/link";
 import { notify, readApiError } from "@/lib/toast";
 import { ORG_ROLES, roleLabel } from "@/lib/roles";
+import {
+  getDefaultNavPermissions,
+  getNavPermissionOptions,
+  type NavPermissionOption,
+} from "@/lib/dashboard-nav";
+import { parseStoredPermissions } from "@/lib/permissions";
 import type { Role } from "@prisma/client";
 
 export type ManagedRole = {
@@ -23,6 +29,7 @@ export type ManagedRole = {
   label: string;
   description: string | null;
   baseRole: Role;
+  permissions: string | null;
   isCustom: boolean;
   isActive: boolean;
   _count?: { employees: number };
@@ -34,6 +41,19 @@ export type RoleOption = {
 };
 
 type BuiltInRole = { role: Role; label: string };
+
+const permissionOptions = getNavPermissionOptions();
+const permissionGroups = permissionOptions.reduce<
+  { section: string; options: NavPermissionOption[] }[]
+>((groups, option) => {
+  let group = groups.find((entry) => entry.section === option.section);
+  if (!group) {
+    group = { section: option.section, options: [] };
+    groups.push(group);
+  }
+  group.options.push(option);
+  return groups;
+}, []);
 
 const inputClass =
   "w-full px-4 py-3 text-[14px] border border-gray-200 rounded-xl bg-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 transition-shadow";
@@ -60,6 +80,8 @@ export function RolesModule({
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
   const [baseRole, setBaseRole] = useState<Role>("EMPLOYEE");
+  const [useBasePermissions, setUseBasePermissions] = useState(true);
+  const [permissions, setPermissions] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
   const openCreate = () => {
@@ -67,6 +89,8 @@ export function RolesModule({
     setLabel("");
     setDescription("");
     setBaseRole("EMPLOYEE");
+    setUseBasePermissions(true);
+    setPermissions(getDefaultNavPermissions("EMPLOYEE"));
     setCreateOpen(true);
   };
 
@@ -75,6 +99,37 @@ export function RolesModule({
     setLabel(role.label);
     setDescription(role.description ?? "");
     setBaseRole(role.baseRole);
+    const stored = parseStoredPermissions(role.permissions);
+    setUseBasePermissions(stored == null);
+    setPermissions(stored ?? getDefaultNavPermissions(role.baseRole));
+  };
+
+  const changeBaseRole = (next: Role) => {
+    setBaseRole(next);
+    // Keep the checklist in sync with the base role while inheriting.
+    if (useBasePermissions) setPermissions(getDefaultNavPermissions(next));
+  };
+
+  const toggleInherit = (inherit: boolean) => {
+    setUseBasePermissions(inherit);
+    if (inherit) setPermissions(getDefaultNavPermissions(baseRole));
+  };
+
+  const togglePermission = (id: string) => {
+    setPermissions((list) =>
+      list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]
+    );
+  };
+
+  const toggleGroup = (ids: string[], checked: boolean) => {
+    setPermissions((list) => {
+      const next = new Set(list);
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return Array.from(next);
+    });
   };
 
   const save = async (mode: "create" | "edit") => {
@@ -85,7 +140,13 @@ export function RolesModule({
         {
           method: mode === "create" ? "POST" : "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, label, description, baseRole }),
+          body: JSON.stringify({
+            name,
+            label,
+            description,
+            baseRole,
+            permissions: useBasePermissions ? null : permissions,
+          }),
         }
       );
       if (!res.ok) {
@@ -215,7 +276,9 @@ export function RolesModule({
                         <p className="text-xs text-gray-500 mt-2 line-clamp-2">{r.description}</p>
                       )}
                       <p className="text-xs text-gray-400 mt-2">
-                        Inherits <span className="font-medium text-gray-600">{roleLabel(r.baseRole)}</span> permissions
+                        {parseStoredPermissions(r.permissions) == null
+                          ? <>Inherits <span className="font-medium text-gray-600">{roleLabel(r.baseRole)}</span> permissions</>
+                          : <>Custom privileges · <span className="font-medium text-gray-600">{roleLabel(r.baseRole)}</span> base</>}
                       </p>
                       <p className="text-xs text-gray-400 mt-1">
                         {r._count?.employees ?? 0} assigned
@@ -256,7 +319,7 @@ export function RolesModule({
           setEditRole(null);
         }}
         title={editRole ? "Edit custom role" : "New custom role"}
-        description="Custom roles appear in the People role dropdown. Permissions come from the selected base role."
+        description="Custom roles appear in the People role dropdown. Choose a base role, then optionally fine-tune which modules this role can open."
         size="md"
       >
         <div className="space-y-4">
@@ -298,7 +361,7 @@ export function RolesModule({
             <select
               className={inputClass}
               value={baseRole}
-              onChange={(e) => setBaseRole(e.target.value as Role)}
+              onChange={(e) => changeBaseRole(e.target.value as Role)}
             >
               {baseOptions.map((r) => (
                 <option key={r} value={r}>
@@ -306,6 +369,76 @@ export function RolesModule({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[13px] font-medium text-gray-700">Use base role privileges</p>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Turn off to grant or remove individual modules for this custom role.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={useBasePermissions}
+                onClick={() => toggleInherit(!useBasePermissions)}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                  useBasePermissions ? "bg-brand-600" : "bg-gray-300"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                    useBasePermissions ? "translate-x-[22px]" : "translate-x-0.5"
+                  }`}
+                />
+              </button>
+            </div>
+
+            {!useBasePermissions && (
+              <div className="mt-3 space-y-4 max-h-72 overflow-y-auto pr-1">
+                {permissionGroups.map((group) => {
+                  const ids = group.options.map((option) => option.id);
+                  const allChecked = ids.every((id) => permissions.includes(id));
+                  const someChecked =
+                    !allChecked && ids.some((id) => permissions.includes(id));
+                  return (
+                    <div key={group.section}>
+                      <label className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-gray-500">
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 rounded border-gray-300 accent-brand-600"
+                          checked={allChecked}
+                          ref={(el) => {
+                            if (el) el.indeterminate = someChecked;
+                          }}
+                          onChange={(e) => toggleGroup(ids, e.target.checked)}
+                        />
+                        {group.section}
+                      </label>
+                      <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
+                        {group.options.map((option) => (
+                          <label
+                            key={option.id}
+                            className="flex items-center gap-2 text-[13px] text-gray-700"
+                            style={{ paddingLeft: option.depth * 14 }}
+                          >
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 rounded border-gray-300 accent-brand-600"
+                              checked={permissions.includes(option.id)}
+                              onChange={() => togglePermission(option.id)}
+                            />
+                            {option.label}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button

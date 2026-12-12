@@ -12,10 +12,11 @@ import {
   getNavSections,
   getSettingsNavItem,
   isNavMatch,
+  isNavItemVisible,
   type NavItem,
   type NavSubItem,
 } from "@/lib/dashboard-nav";
-import { roleWorkspaceLabel, roleLabel, canManageOrgContent, hasRole } from "@/lib/roles";
+import { roleWorkspaceLabel, roleLabel, canManageOrgContent } from "@/lib/roles";
 import { useEffect, useState } from "react";
 import { useAutoHideScrollbar } from "@/hooks/use-auto-hide-scrollbar";
 import { useNavSummary } from "@/components/layout/nav-provider";
@@ -28,10 +29,11 @@ function containsActiveId(item: NavItem | NavSubItem, activeId: string | null): 
 }
 
 function NestedNavItem({
-  item, role, pathname, activeId, onNavigate, depth = 0,
+  item, role, permissions, pathname, activeId, onNavigate, depth = 0,
 }: {
   item: NavSubItem;
   role: Role;
+  permissions?: string[];
   pathname: string;
   activeId: string | null;
   onNavigate?: () => void;
@@ -40,7 +42,7 @@ function NestedNavItem({
   const [isOpen, setIsOpen] = useState(
     activeId === item.id || Boolean(item.subItems?.some((child) => isNavMatch(pathname, child)))
   );
-  const visibleChildren = item.subItems?.filter((child) => hasRole(role, child.roles)) ?? [];
+  const visibleChildren = item.subItems?.filter((child) => isNavItemVisible(role, permissions, child)) ?? [];
   const active = activeId === item.id || Boolean(item.subItems?.some((child) => containsActiveId(child, activeId))) || (!item.subItems?.length && isNavMatch(pathname, item));
 
   const [prevActive, setPrevActive] = useState(active);
@@ -82,7 +84,7 @@ function NestedNavItem({
       {isOpen && (
         <div className="ml-2 space-y-0.5 border-l border-gray-100 pl-1">
           {visibleChildren.map((child) => (
-            <NestedNavItem key={child.id} item={child} role={role} pathname={pathname} activeId={activeId} onNavigate={onNavigate} depth={depth + 1} />
+            <NestedNavItem key={child.id} item={child} role={role} permissions={permissions} pathname={pathname} activeId={activeId} onNavigate={onNavigate} depth={depth + 1} />
           ))}
         </div>
       )}
@@ -161,6 +163,7 @@ function NavCollapsible({
   activeId,
   pathname,
   role,
+  permissions,
   bonusesEnabled,
   notificationCount,
   pendingLeaveCount,
@@ -172,6 +175,7 @@ function NavCollapsible({
   activeId: string | null;
   pathname: string;
   role: Role;
+  permissions?: string[];
   bonusesEnabled: boolean;
   notificationCount: number;
   pendingLeaveCount: number;
@@ -230,7 +234,7 @@ function NavCollapsible({
       {isOpen && item.subItems && (
         <div className="pl-9 pr-2 space-y-0.5 pt-0.5">
           {item.subItems
-            .filter((subItem) => hasRole(role, subItem.roles))
+            .filter((subItem) => isNavItemVisible(role, permissions, subItem))
             .filter((subItem) => bonusesEnabled || !subItem.id.startsWith("bonus-"))
             .map((subItem) => {
             const badge =
@@ -241,7 +245,7 @@ function NavCollapsible({
                   : undefined;
 
             if (subItem.subItems?.length) {
-              return <NestedNavItem key={subItem.id} item={subItem} role={role} pathname={pathname} activeId={activeId} onNavigate={onNavigate} />;
+              return <NestedNavItem key={subItem.id} item={subItem} role={role} permissions={permissions} pathname={pathname} activeId={activeId} onNavigate={onNavigate} />;
             }
 
             const isSubActive = activeId === subItem.id || isNavMatch(pathname, subItem);
@@ -276,6 +280,7 @@ function NavSection({
   title,
   items,
   role,
+  permissions,
   activeId,
   pathname,
   bonusesEnabled,
@@ -288,6 +293,7 @@ function NavSection({
   title: string;
   items: NavItem[];
   role: Role;
+  permissions?: string[];
   activeId: string | null;
   pathname: string;
   bonusesEnabled: boolean;
@@ -297,7 +303,7 @@ function NavSection({
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
-  const filtered = items.filter((item) => hasRole(role, item.roles));
+  const filtered = items.filter((item) => isNavItemVisible(role, permissions, item));
   if (filtered.length === 0) return null;
 
   return (
@@ -330,6 +336,7 @@ function NavSection({
                 activeId={activeId}
                 pathname={pathname}
                 role={role}
+                permissions={permissions}
                 bonusesEnabled={bonusesEnabled}
                 notificationCount={notificationCount}
                 pendingLeaveCount={pendingLeaveCount}
@@ -365,6 +372,7 @@ function getInitials(name: string) {
 
 export function Sidebar({
   role,
+  permissions,
   userName,
   userEmail,
   avatarUrl,
@@ -377,6 +385,7 @@ export function Sidebar({
   bonusesEnabled = false,
 }: {
   role: Role;
+  permissions?: string[];
   userName: string;
   userEmail: string;
   avatarUrl?: string | null;
@@ -404,9 +413,9 @@ export function Sidebar({
     setMenuOpen(false);
   }
 
-  const visibleItems = getAllNavItems(role);
+  const visibleItems = getAllNavItems(role, permissions);
   const activeId = getActiveNavId(pathname, visibleItems);
-  const navSections = getNavSections(role);
+  const navSections = getNavSections(role, permissions);
   const settingsItem = getSettingsNavItem(role);
   const BrandIcon = brandIcon;
   const profileHref = employeeId ? `/employees/${employeeId}` : "/settings/profile";
@@ -473,6 +482,7 @@ export function Sidebar({
             title={section.title}
             items={section.items}
             role={role}
+            permissions={permissions}
             activeId={activeId}
             pathname={pathname}
             bonusesEnabled={bonusesEnabled}

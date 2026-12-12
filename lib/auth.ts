@@ -8,6 +8,10 @@ import {
   canManagePayroll,
   normalizeRole,
 } from "@/lib/roles";
+import {
+  parseStoredPermissions,
+  withAlwaysAllowedPermissions,
+} from "@/lib/permissions";
 
 export interface SessionUser {
   id: string;
@@ -23,6 +27,14 @@ export interface SessionUser {
   locked?: boolean;
   /** True while a platform admin is temporarily viewing one tenant workspace. */
   platformContext?: boolean;
+  /** Custom-role applies to this account (used by the Roles settings screen). */
+  roleDefinitionId?: string | null;
+  /**
+   * Explicit custom-role privilege ids. Undefined means the account inherits
+   * its base role's normal access; an array is authoritative for sidebar and
+   * page access.
+   */
+  permissions?: string[];
 }
 
 const secret = new TextEncoder().encode(
@@ -99,6 +111,13 @@ export async function getSession(): Promise<SessionUser | null> {
             firstName: true,
             lastName: true,
             status: true,
+            roleDefinition: {
+              select: {
+                id: true,
+                permissions: true,
+                isActive: true,
+              },
+            },
           },
         },
       },
@@ -161,6 +180,17 @@ export async function getSession(): Promise<SessionUser | null> {
         ? Role.COMPANY_ADMIN
         : normalizeRole(dbUser.role);
 
+    // Custom roles carry their own privilege list. Null storage means "inherit
+    // the base role", preserving older custom roles unchanged.
+    const definition = dbUser.employee?.roleDefinition;
+    const storedPermissions =
+      definition?.isActive && definition.permissions != null
+        ? parseStoredPermissions(definition.permissions)
+        : null;
+    const permissions = storedPermissions
+      ? withAlwaysAllowedPermissions(storedPermissions)
+      : undefined;
+
     return {
       id: dbUser.id,
       email: dbUser.email,
@@ -169,6 +199,8 @@ export async function getSession(): Promise<SessionUser | null> {
       locked,
       platformContext,
       employeeId: dbUser.employee?.id,
+      roleDefinitionId: definition?.isActive ? definition.id : null,
+      permissions,
       firstName: dbUser.employee?.firstName || userPrefs.firstName || defaultFirst,
       lastName: dbUser.employee?.lastName || userPrefs.lastName || defaultLast,
       avatar: userPrefs.avatar,

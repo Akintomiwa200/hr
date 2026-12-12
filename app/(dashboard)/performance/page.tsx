@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { canManageOrgContent, canManagePerformance, hasRole, PERFORMANCE_VIEW_ROLES } from "@/lib/roles";
+import { canAccessAnyNavItem } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui";
 import { ModulePageActions } from "@/components/help/module-page-actions";
@@ -17,7 +18,19 @@ export default async function PerformancePage() {
   if (!hasRole(session.role, PERFORMANCE_VIEW_ROLES)) redirect("/dashboard");
 
   const workspace = getPerformanceWorkspace(session.role);
-  const canManage = canManagePerformance(session.role);
+  const canManage = canAccessAnyNavItem(
+    session,
+    [
+      "target-setting",
+      "kpi-dashboards",
+      "review-cycle-setup",
+      "appraisal-analytics",
+      "promotion-recommendations",
+      "salary-increment-requests",
+      "approval-workflows",
+    ],
+    canManagePerformance(session.role)
+  );
   const canManageSettings = canManageOrgContent(session.role);
   const scope = getCompanyScope(session);
   const companyId = requireOrgCompanyId(scope);

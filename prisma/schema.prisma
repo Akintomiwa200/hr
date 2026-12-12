@@ -394,6 +394,11 @@ model RoleDefinition {
   label       String
   description String?
   baseRole    Role     @default(EMPLOYEE)
+  /**
+   * JSON array of granted navigation/module ids for custom roles.
+   * Null means the role inherits all of its base role's privileges.
+   */
+  permissions String?
   isCustom    Boolean  @default(false)
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())

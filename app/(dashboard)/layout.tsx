@@ -1,5 +1,7 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { getNavAccessRedirect } from "@/lib/nav-access";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { NavProvider } from "@/components/layout/nav-provider";
 import { CurrencyProvider } from "@/components/providers/currency-provider";
@@ -18,6 +20,12 @@ export default async function DashboardLayout({
 }) {
   const session = await getSession();
   if (!session) redirect("/login");
+
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  const deniedRedirect = pathname
+    ? getNavAccessRedirect(session, pathname)
+    : null;
+  if (deniedRedirect) redirect(deniedRedirect);
 
   const firstName = session.firstName || "User";
   const lastName = session.lastName || "";
@@ -70,6 +78,7 @@ export default async function DashboardLayout({
       <NavProvider initialSummary={navSummary}>
         <DashboardShell
           role={session.role}
+          permissions={session.permissions}
           userId={session.id}
           userName={`${firstName} ${lastName}`}
           userEmail={session.email}

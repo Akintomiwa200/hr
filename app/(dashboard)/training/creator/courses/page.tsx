@@ -5,6 +5,7 @@ import {
   canCreateLearning,
   hasRole,
 } from "@/lib/roles";
+import { canAccessNavItem } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui";
 import { ModulePageActions } from "@/components/help/module-page-actions";
 import { CourseManager } from "@/components/training/course-manager";
@@ -13,7 +14,14 @@ export default async function CreatorCoursesPage() {
   const session = await getSession();
   if (!session) redirect("/login");
   if (!hasRole(session.role, PERFORMANCE_VIEW_ROLES)) redirect("/dashboard");
-  if (!canCreateLearning(session.role)) redirect("/training");
+  if (
+    !canAccessNavItem(
+      session,
+      "creator-courses",
+      canCreateLearning(session.role)
+    )
+  )
+    redirect("/training");
 
   return (
     <div className="space-y-5">

@@ -4,8 +4,24 @@ import { prisma } from "@/lib/prisma";
 import { getCompanyScope } from "@/lib/company-scope";
 import { requireRoles, badRequest, notFound } from "@/lib/api-auth";
 import { normalizeRoleInput } from "@/lib/roles-catalog";
+import { getAllNavPermissionIds } from "@/lib/dashboard-nav";
+import {
+  serializePermissions,
+  withAlwaysAllowedPermissions,
+} from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
+
+function readPermissions(value: unknown): string | null {
+  if (value == null) return null;
+  if (!Array.isArray(value)) return null;
+
+  const allowed = new Set(getAllNavPermissionIds());
+  const ids = value.filter(
+    (entry): entry is string => typeof entry === "string" && allowed.has(entry)
+  );
+  return serializePermissions(withAlwaysAllowedPermissions(ids));
+}
 
 export async function PATCH(
   request: NextRequest,
@@ -31,6 +47,7 @@ export async function PATCH(
     label?: string;
     description?: string | null;
     baseRole?: Role;
+    permissions?: string | null;
     isActive?: boolean;
   } = {};
   if (body.label !== undefined) {
@@ -43,6 +60,9 @@ export async function PATCH(
   }
   if (body.baseRole !== undefined) {
     data.baseRole = normalizeRoleInput(String(body.baseRole));
+  }
+  if (body.permissions !== undefined) {
+    data.permissions = readPermissions(body.permissions);
   }
   if (body.isActive !== undefined) {
     data.isActive = Boolean(body.isActive);

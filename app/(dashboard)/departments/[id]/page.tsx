@@ -8,6 +8,7 @@ import {
   employeeCompanyWhere,
 } from "@/lib/company-scope";
 import { ORG_CHART_ROLES, canManageEmployees, hasRole } from "@/lib/roles";
+import { canAccessNavItem } from "@/lib/permissions";
 import { DepartmentDetailModule } from "@/components/departments/department-detail-module";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
 
@@ -18,7 +19,14 @@ export default async function DepartmentDetailPage({
 }) {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (!hasRole(session.role, ORG_CHART_ROLES)) redirect("/dashboard");
+  if (
+    !canAccessNavItem(
+      session,
+      "org-chart",
+      hasRole(session.role, ORG_CHART_ROLES)
+    )
+  )
+    redirect("/dashboard");
 
   const { id } = await params;
   const scope = getCompanyScope(session);

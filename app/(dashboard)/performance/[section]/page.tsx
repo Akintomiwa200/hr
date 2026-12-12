@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { hasRole, PERFORMANCE_ADMIN_ROLES, PERFORMANCE_VIEW_ROLES } from "@/lib/roles";
 import { canManageOrgContent, canManagePerformance } from "@/lib/roles";
+import { canAccessNavItem } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui";
 import { ModulePageActions } from "@/components/help/module-page-actions";
@@ -22,6 +23,20 @@ const sections = {
   "review-forms": { title: "Performance Review Forms", description: "Complete self reviews and manager reviews within your authorized scope.", tab: "appraisals", roles: PERFORMANCE_VIEW_ROLES },
 } as const;
 
+// Section slug → sidebar privilege id, so custom roles can be granted any one
+// of these screens independently of their base role.
+const sectionPermissionIds: Record<string, string> = {
+  kpis: "target-setting",
+  cycles: "review-cycle-setup",
+  analytics: "appraisal-analytics",
+  tracking: "performance-tracking",
+  "self-assessment": "self-assessments",
+  "review-forms": "performance-review-forms",
+  promotions: "promotion-recommendations",
+  "salary-increments": "salary-increment-requests",
+  approvals: "approval-workflows",
+};
+
 export default async function PerformanceSectionPage({ params }: { params: Promise<{ section: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -29,7 +44,14 @@ export default async function PerformanceSectionPage({ params }: { params: Promi
   const { section } = await params;
 
   if (["promotions", "salary-increments", "approvals"].includes(section)) {
-    if (!hasRole(session.role, PERFORMANCE_ADMIN_ROLES)) redirect("/dashboard");
+    if (
+      !canAccessNavItem(
+        session,
+        sectionPermissionIds[section],
+        hasRole(session.role, PERFORMANCE_ADMIN_ROLES)
+      )
+    )
+      redirect("/dashboard");
     const mode = section === "promotions" ? "PROMOTION" : section === "salary-increments" ? "SALARY_INCREMENT" : "APPROVALS";
     const title = mode === "PROMOTION" ? "Promotion Recommendations" : mode === "SALARY_INCREMENT" ? "Salary Increment Requests" : "Approval Workflows";
     return <div className="space-y-5"><PageLiveRefresh types={["staff_review_updated"]} /><PageHeader title={title} description={mode === "APPROVALS" ? "Review and approve or reject pending staff change requests." : "Submit and track staff change requests within your authorized scope."} /><StaffChangesHub mode={mode} title={title} /></div>;
@@ -37,9 +59,19 @@ export default async function PerformanceSectionPage({ params }: { params: Promi
 
   const config = sections[section as keyof typeof sections];
   if (!config) notFound();
-  if (!hasRole(session.role, [...config.roles])) redirect("/dashboard");
+  if (
+    !canAccessNavItem(
+      session,
+      sectionPermissionIds[section],
+      hasRole(session.role, [...config.roles])
+    )
+  )
+    redirect("/dashboard");
   const workspace = getPerformanceWorkspace(session.role);
-  const canManage = canManagePerformance(session.role);
+  const canManage = Array.isArray(session.permissions)
+    ? ["kpis", "cycles", "analytics"].includes(section) &&
+      session.permissions.includes(sectionPermissionIds[section])
+    : canManagePerformance(session.role);
   const canManageSettings = canManageOrgContent(session.role);
   const scope = getCompanyScope(session);
   const companyId = requireOrgCompanyId(scope);

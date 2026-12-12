@@ -4,6 +4,7 @@ import { addMonths, format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { canViewReports } from "@/lib/reports/access";
+import { canAccessNavItem } from "@/lib/permissions";
 import { getSummaryReport } from "@/lib/reports/summary";
 import { ReportsPageHeader, ReportDetailCard, ReportsBackLink } from "@/components/reports/report-detail-shell";
 import { SummaryModule } from "@/components/reports/summary-module";
@@ -14,7 +15,11 @@ export default async function SummaryReportPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const session = await getSession();
-  if (!session || !canViewReports(session)) redirect("/dashboard");
+  if (
+    !session ||
+    !canAccessNavItem(session, "summary-report", canViewReports(session))
+  )
+    redirect("/dashboard");
 
   const params = await searchParams;
   const monthParam = params.month;

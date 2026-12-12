@@ -8,14 +8,23 @@ import {
 } from "@/lib/roles";
 
 export function canViewReports(session: SessionUser): boolean {
+  if (Array.isArray(session.permissions)) {
+    return session.permissions.includes("hr-metrics");
+  }
   return hasRole(normalizeRole(session.role), REPORTS_VIEW_ROLES);
 }
 
 export function canViewOrgReports(session: SessionUser): boolean {
+  if (Array.isArray(session.permissions)) {
+    return session.permissions.includes("hr-metrics");
+  }
   return hasRole(normalizeRole(session.role), REPORTS_ADMIN_ROLES);
 }
 
 export function canViewTeamReports(session: SessionUser): boolean {
+  if (Array.isArray(session.permissions)) {
+    return session.permissions.includes("hr-metrics");
+  }
   return hasRole(normalizeRole(session.role), [...REPORTS_ADMIN_ROLES, ...REPORTS_TEAM_ROLES]);
 }
 

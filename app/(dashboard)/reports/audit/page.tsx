@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { canViewOrgReports } from "@/lib/reports/access";
+import { canAccessNavItem } from "@/lib/permissions";
 import {
   auditActions,
   auditModules,
@@ -13,7 +14,11 @@ import { AuditModule } from "@/components/reports/audit-module";
 
 export default async function AuditReportPage() {
   const session = await getSession();
-  if (!session || !canViewOrgReports(session)) notFound();
+  if (
+    !session ||
+    !canAccessNavItem(session, "audit-trail", canViewOrgReports(session))
+  )
+    notFound();
 
   const filter = { companyId: session.companyId, limit: 100 };
   const [rows, summary] = await Promise.all([

@@ -3,8 +3,24 @@ import { prisma } from "@/lib/prisma";
 import { getCompanyScope, requireOrgCompanyId } from "@/lib/company-scope";
 import { requireRoles, badRequest } from "@/lib/api-auth";
 import { normalizeRoleInput } from "@/lib/roles-catalog";
+import { getAllNavPermissionIds } from "@/lib/dashboard-nav";
+import {
+  serializePermissions,
+  withAlwaysAllowedPermissions,
+} from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
+
+function readPermissions(value: unknown): string | null {
+  if (value == null) return null;
+  if (!Array.isArray(value)) return null;
+
+  const allowed = new Set(getAllNavPermissionIds());
+  const ids = value.filter(
+    (entry): entry is string => typeof entry === "string" && allowed.has(entry)
+  );
+  return serializePermissions(withAlwaysAllowedPermissions(ids));
+}
 
 export async function GET() {
   const guard = await requireRoles(["SUPER_ADMIN", "COMPANY_ADMIN", "HR"]);
@@ -35,6 +51,7 @@ export async function POST(request: NextRequest) {
   const label = String(body.label || "").trim();
   const description = String(body.description || "").trim() || null;
   const baseRole = normalizeRoleInput(String(body.baseRole || "EMPLOYEE"));
+  const permissions = readPermissions(body.permissions);
 
   if (!name || !label) {
     return badRequest("Name and label are required");
@@ -51,7 +68,7 @@ export async function POST(request: NextRequest) {
   }
 
   const role = await prisma.roleDefinition.create({
-    data: { companyId, name, label, description, baseRole, isCustom: true },
+    data: { companyId, name, label, description, baseRole, permissions, isCustom: true },
   });
 
   revalidatePath("/settings/roles");

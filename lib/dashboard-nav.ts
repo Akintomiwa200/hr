@@ -70,6 +70,7 @@ import {
   isSuperAdmin,
   normalizeRole,
 } from "@/lib/roles";
+import { ALWAYS_ALLOWED_NAV_IDS, isAlwaysAllowedNavId } from "@/lib/permissions";
 
 export type NavItem = {
   id: string;
@@ -1083,8 +1084,19 @@ export const settingsNavItem: NavItem = {
 
 export const brandIcon = Activity;
 
-export function getNavSections(role: Role): NavSection[] {
+type AnyNavItem = NavItem | NavSubItem;
+
+/**
+ * Custom roles use the full dashboard section list so a granted module can
+ * appear even when their base role normally receives the smaller self-service
+ * menu. Without an explicit list we keep the existing role-based menu.
+ */
+export function getNavSections(
+  role: Role,
+  permissions?: string[] | null
+): NavSection[] {
   if (isSuperAdmin(role)) return superAdminNavSections;
+  if (Array.isArray(permissions)) return dashboardNavSections;
   if (["EMPLOYEE", "SUPERVISOR"].includes(normalizeRole(role))) return employeeNavSections;
   return dashboardNavSections;
 }
@@ -1094,12 +1106,91 @@ export function getSettingsNavItem(role: Role): NavItem | null {
   return isSuperAdmin(role) ? null : settingsNavItem;
 }
 
-export function getAllNavItems(role: Role): NavItem[] {
+function itemIsAllowed(
+  role: Role,
+  permissions: string[] | null | undefined,
+  item: AnyNavItem
+): boolean {
+  if (Array.isArray(permissions)) return permissions.includes(item.id);
+  return hasRole(role, item.roles);
+}
+
+/** Visible if directly granted, or if a nested item is granted (parents render). */
+export function isNavItemVisible(
+  role: Role,
+  permissions: string[] | null | undefined,
+  item: AnyNavItem
+): boolean {
+  if (itemIsAllowed(role, permissions, item)) return true;
+  if (!Array.isArray(permissions)) return false;
+  return item.subItems?.some((child) => isNavItemVisible(role, permissions, child)) ?? false;
+}
+
+export function getAllNavItems(
+  role: Role,
+  permissions?: string[] | null
+): NavItem[] {
   const settingsItem = getSettingsNavItem(role);
   return [
-    ...getNavSections(role).flatMap((s) => s.items),
+    ...getNavSections(role, permissions).flatMap((s) => s.items),
     ...(settingsItem ? [settingsItem] : []),
-  ].filter((item) => hasRole(role, item.roles));
+  ].filter((item) => isNavItemVisible(role, permissions, item));
+}
+
+export type NavPermissionOption = {
+  id: string;
+  label: string;
+  section: string;
+  depth: number;
+};
+
+/** Every configurable sidebar module, in the same grouping used by the app. */
+export function getNavPermissionOptions(): NavPermissionOption[] {
+  const options: NavPermissionOption[] = [];
+  const seen = new Set<string>();
+
+  const visit = (item: AnyNavItem, section: string, depth: number) => {
+    if (!seen.has(item.id) && !isAlwaysAllowedNavId(item.id)) {
+      seen.add(item.id);
+      options.push({ id: item.id, label: item.label, section, depth });
+    }
+    item.subItems?.forEach((child) => visit(child, section, depth + 1));
+  };
+
+  for (const section of dashboardNavSections) {
+    for (const item of section.items) visit(item, section.title, 0);
+  }
+
+  return options;
+}
+
+/** Default privilege list for a base role (what its normal sidebar shows). */
+export function getDefaultNavPermissions(role: Role): string[] {
+  const ids = new Set<string>(ALWAYS_ALLOWED_NAV_IDS);
+  const sections = isSuperAdmin(role)
+    ? superAdminNavSections
+    : ["EMPLOYEE", "SUPERVISOR"].includes(normalizeRole(role))
+      ? employeeNavSections
+      : dashboardNavSections;
+
+  const visit = (item: AnyNavItem) => {
+    if (hasRole(role, item.roles)) ids.add(item.id);
+    item.subItems?.forEach(visit);
+  };
+
+  for (const section of sections) {
+    for (const item of section.items) visit(item);
+  }
+
+  return Array.from(ids);
+}
+
+/** Permission ids accepted by the roles API. */
+export function getAllNavPermissionIds(): string[] {
+  return [
+    ...ALWAYS_ALLOWED_NAV_IDS,
+    ...getNavPermissionOptions().map((option) => option.id),
+  ];
 }
 
 export function isNavMatch(
@@ -1434,8 +1525,12 @@ function employeePageTitle(pathname: string): string | null {
   return null;
 }
 
-export function getPageTitle(pathname: string, role: Role): string {
-  if (normalizeRole(role) === "EMPLOYEE") {
+export function getPageTitle(
+  pathname: string,
+  role: Role,
+  permissions?: string[] | null
+): string {
+  if (!Array.isArray(permissions) && normalizeRole(role) === "EMPLOYEE") {
     const title = employeePageTitle(pathname);
     if (title) return title;
   }
@@ -1444,7 +1539,7 @@ export function getPageTitle(pathname: string, role: Role): string {
     if (rule.test(pathname)) return rule.title;
   }
 
-  const items = getAllNavItems(role);
+  const items = getAllNavItems(role, permissions);
   const activeId = getActiveNavId(pathname, items);
   const active = items.find((item) => item.id === activeId);
   if (active) return active.pageTitle;
@@ -1452,8 +1547,12 @@ export function getPageTitle(pathname: string, role: Role): string {
   return "Dashboard";
 }
 
-export function getActiveNavItem(pathname: string, role: Role): NavItem | null {
-  const items = getAllNavItems(role);
+export function getActiveNavItem(
+  pathname: string,
+  role: Role,
+  permissions?: string[] | null
+): NavItem | null {
+  const items = getAllNavItems(role, permissions);
   const activeId = getActiveNavId(pathname, items);
   return items.find((item) => item.id === activeId) ?? null;
 }
