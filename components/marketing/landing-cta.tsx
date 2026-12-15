@@ -1,16 +1,38 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { notify, readApiError } from "@/lib/toast";
 
 export function LandingCta({ transparentBackground = false }: { transparentBackground?: boolean } = {}) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const params = email ? `?email=${encodeURIComponent(email)}` : "";
-    router.push(`/signup${params}`);
+    const value = email.trim();
+    if (!value) {
+      notify.error("Please enter your email address.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/demo-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: value }),
+      });
+      if (!res.ok) {
+        notify.error(await readApiError(res, "Could not send your demo request. Please try again."));
+        return;
+      }
+      setEmail("");
+      notify.success("Demo request sent successfully. Our team will contact you soon.");
+    } catch {
+      notify.error("Could not send your demo request. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -30,11 +52,11 @@ export function LandingCta({ transparentBackground = false }: { transparentBackg
 
           <div className="relative z-10 max-w-2xl mx-auto">
             <h2 className="text-[clamp(1.5rem,4vw,2.25rem)] font-bold text-gray-900 leading-tight tracking-tight">
-              Upgrade Your HR Operations
+              See Smart HR in action
             </h2>
             <p className="mt-4 text-[15px] sm:text-base text-gray-600 leading-relaxed">
-              Join 15,000+ companies who&apos;ve already made the switch to smarter HR
-              management.
+              Request a personalized demo and we&apos;ll show you how Smart HR can streamline
+              your people operations.
             </p>
 
             <form
@@ -43,18 +65,24 @@ export function LandingCta({ transparentBackground = false }: { transparentBackg
             >
               <input
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email address"
+                aria-label="Work email address"
                 className="flex-1 px-5 py-3.5 text-[14px] text-gray-900 placeholder:text-gray-400 bg-transparent focus:outline-none rounded-full min-w-0"
               />
               <button
                 type="submit"
-                className="px-6 py-3.5 text-[14px] font-semibold text-white bg-[#7B61FF] rounded-full hover:bg-[#6b51ef] transition-colors whitespace-nowrap shadow-sm"
+                disabled={submitting}
+                className="px-6 py-3.5 text-[14px] font-semibold text-white bg-[#7B61FF] rounded-full hover:bg-[#6b51ef] transition-colors whitespace-nowrap shadow-sm disabled:opacity-60 disabled:cursor-wait"
               >
-                Request a Demo
+                {submitting ? "Sending..." : "Request a Demo"}
               </button>
             </form>
+            <p className="mt-4 text-[12px] text-gray-500">
+              No commitment required. Our team will follow up by email.
+            </p>
           </div>
         </div>
       </div>

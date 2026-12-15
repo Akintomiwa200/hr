@@ -41,6 +41,19 @@ function getTransporter() {
   return transporter;
 }
 
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character];
+  });
+}
+
 function welcomeHtml(payload: WelcomeEmailPayload) {
   const loginUrl = `${getAppUrl()}/login`;
   const name = `${payload.firstName} ${payload.lastName}`.trim();
@@ -194,6 +207,7 @@ export async function deliverMail(mail: {
   to: string;
   cc?: Array<string>;
   bcc?: Array<string>;
+  replyTo?: string;
   subject: string;
   html: string;
   text: string;
@@ -208,6 +222,7 @@ export async function deliverMail(mail: {
     to: mail.to,
     ...(mail.cc?.length ? { cc: mail.cc } : {}),
     ...(mail.bcc?.length ? { bcc: mail.bcc } : {}),
+    ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
     subject: mail.subject,
     html: mail.html,
     text: mail.text,

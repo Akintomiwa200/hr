@@ -1,16 +1,38 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { notify, readApiError } from "@/lib/toast";
 
 export function DemoRequestForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const params = email ? `?email=${encodeURIComponent(email)}` : "";
-    router.push(`/signup${params}`);
+    const value = email.trim();
+    if (!value) {
+      notify.error("Please enter your email address.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/demo-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: value }),
+      });
+      if (!res.ok) {
+        notify.error(await readApiError(res, "Could not send your demo request. Please try again."));
+        return;
+      }
+      setEmail("");
+      notify.success("Demo request sent successfully. Our team will contact you soon.");
+    } catch {
+      notify.error("Could not send your demo request. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -20,16 +42,19 @@ export function DemoRequestForm() {
     >
       <input
         type="email"
+        required
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="Enter your email address"
+        aria-label="Work email address"
         className="flex-1 px-4 py-3.5 text-[14px] text-gray-900 placeholder:text-gray-400 bg-transparent focus:outline-none rounded-xl"
       />
       <button
         type="submit"
-        className="px-6 py-3.5 text-[14px] font-semibold text-white bg-[#7B61FF] rounded-xl hover:bg-[#6b51ef] transition-colors whitespace-nowrap shadow-sm"
+        disabled={submitting}
+        className="px-6 py-3.5 text-[14px] font-semibold text-white bg-[#7B61FF] rounded-xl hover:bg-[#6b51ef] transition-colors whitespace-nowrap shadow-sm disabled:opacity-60 disabled:cursor-wait"
       >
-        Request a Demo
+        {submitting ? "Sending..." : "Request a Demo"}
       </button>
     </form>
   );
