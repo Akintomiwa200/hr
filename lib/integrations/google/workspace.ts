@@ -109,6 +109,8 @@ export type CalendarEventInput = {
   end: Date;
   attendeeEmails: string[];
   location?: string;
+  /** Wait briefly for Google's asynchronous Meet conference creation to finish. */
+  requireMeetLink?: boolean;
 };
 
 export type CalendarEventResult = {
@@ -128,7 +130,7 @@ export async function createCalendarEventWithMeet(
   const calendar = google.calendar({ version: "v3", auth });
   const requestId = `smarthr-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-  const response = await calendar.events.insert({
+  let response = await calendar.events.insert({
     calendarId,
     conferenceDataVersion: 1,
     sendUpdates: "all",
@@ -148,12 +150,28 @@ export async function createCalendarEventWithMeet(
     },
   });
 
-  const meetLink =
+  let meetLink =
     response.data.hangoutLink ||
     response.data.conferenceData?.entryPoints?.find(
       (entry) => entry.entryPointType === "video"
     )?.uri ||
     null;
+
+  if (input.requireMeetLink && !meetLink && response.data.id) {
+    // Google may return the calendar event before it has finished provisioning
+    // the Meet conference. Poll briefly so the scheduled email flow gets a
+    // usable link or can report that setup failed.
+    for (let attempt = 0; attempt < 6 && !meetLink; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      response = await calendar.events.get({ calendarId, eventId: response.data.id });
+      meetLink =
+        response.data.hangoutLink ||
+        response.data.conferenceData?.entryPoints?.find(
+          (entry) => entry.entryPointType === "video"
+        )?.uri ||
+        null;
+    }
+  }
 
   return {
     eventId: response.data.id || requestId,

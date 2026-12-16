@@ -27,6 +27,7 @@ export type RealtimeEventType =
   | "notes_updated"
   | "daily_report_updated"
   | "support_updated"
+  | "demo_request_updated"
   | "bulk_message_created"
   | "bulk_message_updated"
   | "loan_updated"

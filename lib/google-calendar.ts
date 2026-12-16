@@ -19,6 +19,7 @@ export type CalendarEventInput = {
   end: Date;
   attendeeEmails: string[];
   location?: string;
+  requireMeetLink?: boolean;
 };
 
 export type CalendarEventResult = {

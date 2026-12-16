@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { isDemoRequestModelReady, prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import {
   canApproveLeave,
@@ -416,7 +416,7 @@ export async function getNavSummary(session: SessionUser): Promise<NavSummary> {
       })
     : null;
 
-  const [feed, teamMembers, departmentPeers] = await Promise.all([
+  const [feed, teamMembers, departmentPeers, pendingDemoRequestCount] = await Promise.all([
     getNotificationFeed(session),
     canViewTeamScope(role) && session.employeeId
       ? prisma.employee.findMany({
@@ -451,6 +451,9 @@ export async function getNavSummary(session: SessionUser): Promise<NavSummary> {
           take: 6,
         })
       : Promise.resolve([]),
+    role === "SUPER_ADMIN" && isDemoRequestModelReady()
+      ? prisma.demoRequest.count({ where: { status: "PENDING" } })
+      : Promise.resolve(0),
   ]);
 
   const previewMembers =
@@ -464,6 +467,7 @@ export async function getNavSummary(session: SessionUser): Promise<NavSummary> {
     teamOverflowCount,
     pendingLeaveCount: feed.pendingLeaveCount,
     pendingResignationCount: feed.pendingResignationCount,
+    pendingDemoRequestCount,
     inviteHref: canInvite ? "/checklist/onboarding" : null,
     canInvite,
     messagesHref: "/help/contact",

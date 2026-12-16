@@ -36,6 +36,7 @@ const REFRESH_EVENT_TYPES = new Set([
   "resignation_updated",
   "holiday_updated",
   "notification_updated",
+  "demo_request_updated",
 ]);
 
 const NavContext = createContext<NavContextValue | null>(null);

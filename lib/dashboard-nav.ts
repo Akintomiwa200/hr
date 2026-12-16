@@ -34,6 +34,7 @@ import {
   HandCoins,
   Building2,
   Headset,
+  Inbox,
   ScrollText,
   NotebookPen,
   Cake,
@@ -990,6 +991,14 @@ export const superAdminNavSections: NavSection[] = [
         label: "Support desk",
         pageTitle: "Support Desk",
         icon: Headset,
+        roles: SUPER_ADMIN_ONLY,
+      },
+      {
+        id: "platform-demo-requests",
+        href: "/admin/control/demo-requests",
+        label: "Request Portal",
+        pageTitle: "Request Portal",
+        icon: Inbox,
         roles: SUPER_ADMIN_ONLY,
       },
       {

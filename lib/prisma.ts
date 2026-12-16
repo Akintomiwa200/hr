@@ -114,3 +114,7 @@ export function isChatModelReady() {
     hasDelegate(client, "chatMessage", "create")
   );
 }
+
+export function isDemoRequestModelReady() {
+  return hasDelegate(getPrismaClient(), "demoRequest", "findMany");
+}

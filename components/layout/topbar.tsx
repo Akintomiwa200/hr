@@ -13,6 +13,7 @@ import {
   ClipboardList,
   HandCoins,
   LogOut,
+  Mail,
   Megaphone,
   Medal,
   MessageSquare,
@@ -53,6 +54,7 @@ const notificationIcons: Record<NavNotification["type"], typeof Bell> = {
   loan: HandCoins,
   resignation: UserMinus,
   birthday: Cake,
+  demo_request: Mail,
 };
 
 const notificationTypeLabels: Record<NavNotification["type"], string> = {
@@ -69,6 +71,7 @@ const notificationTypeLabels: Record<NavNotification["type"], string> = {
   loan: "Loan",
   resignation: "Resignation",
   birthday: "Birthday",
+  demo_request: "Demo request",
 };
 
 function NotificationsMenu() {

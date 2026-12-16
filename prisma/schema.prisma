@@ -292,6 +292,31 @@ model Notification {
   @@index([userId, createdAt])
 }
 
+enum DemoRequestStatus {
+  PENDING
+  RESPONDED
+}
+
+/// Demo requests submitted from the marketing site. Platform admins see
+/// these in the Request Portal and can respond from inside the app.
+model DemoRequest {
+  id          String            @id @default(cuid())
+  email       String
+  status      DemoRequestStatus @default(PENDING)
+  responseBody String?
+  respondedAt DateTime?
+  respondedBy String?
+  scheduledAt DateTime?
+  meetingLink String?
+  googleCalendarEventId String?
+  reminderSentAt DateTime?
+  reminderLockedAt DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([status, createdAt])
+}
+
 /// Per-user read receipts for notifications that are derived on the fly
 /// (pending leave, announcements, attendance, appraisal reminders, …). Those
 /// items do not have a Notification row, so their read state is stored here by

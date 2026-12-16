@@ -287,6 +287,7 @@ function NavSection({
   notificationCount,
   pendingLeaveCount,
   pendingResignationCount,
+  pendingDemoRequestCount,
   collapsed,
   onNavigate,
 }: {
@@ -300,6 +301,7 @@ function NavSection({
   notificationCount: number;
   pendingLeaveCount: number;
   pendingResignationCount: number;
+  pendingDemoRequestCount: number;
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
@@ -324,7 +326,9 @@ function NavSection({
                 ? pendingLeaveCount
                 : item.id === "resignation" && pendingResignationCount > 0
                   ? pendingResignationCount
-                  : undefined;
+                  : item.id === "platform-demo-requests" && pendingDemoRequestCount > 0
+                    ? pendingDemoRequestCount
+                    : undefined;
 
           if (item.subItems && item.subItems.length > 0) {
             return (
@@ -489,6 +493,7 @@ export function Sidebar({
             notificationCount={summary.notificationCount}
             pendingLeaveCount={summary.pendingLeaveCount}
             pendingResignationCount={summary.pendingResignationCount}
+            pendingDemoRequestCount={summary.pendingDemoRequestCount}
             collapsed={collapsed}
             onNavigate={onCloseMobile}
           />

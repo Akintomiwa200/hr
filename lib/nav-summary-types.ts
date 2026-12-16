@@ -1,6 +1,6 @@
 export type NavNotification = {
   id: string;
-  type: "leave" | "announcement" | "payroll" | "attendance" | "performance" | "subscription" | "integration" | "checklist" | "general" | "chat" | "loan" | "resignation" | "birthday";
+  type: "leave" | "announcement" | "payroll" | "attendance" | "performance" | "subscription" | "integration" | "checklist" | "general" | "chat" | "loan" | "resignation" | "birthday" | "demo_request";
   title: string;
   message: string;
   href: string;
@@ -24,6 +24,7 @@ export type NavSummary = {
   teamOverflowCount: number;
   pendingLeaveCount: number;
   pendingResignationCount: number;
+  pendingDemoRequestCount: number;
   inviteHref: string | null;
   canInvite: boolean;
   messagesHref: string;

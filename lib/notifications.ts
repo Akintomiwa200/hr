@@ -19,7 +19,8 @@ export type NotificationType =
 
   | "birthday"
 
-  | "loan";
+  | "loan"
+  | "demo_request";
 export type NotificationRecord = {
   id: string;
   userId: string;
@@ -53,6 +54,7 @@ subscription: "announcements",
   resignation: "announcements",
   birthday: "announcements",
   loan: "payroll",
+  demo_request: "announcements",
 };
 
 export function parseUserPreferences(raw: string | null | undefined): Record<string, boolean> {
