@@ -51,14 +51,14 @@ export async function POST(request: Request, { params }: Params) {
           summary: meetingSummary,
           description: meetingDescription,
           start: scheduledAt,
-          end: new Date(scheduledAt.getTime() + 45 * 60_000),
+          end: new Date(scheduledAt.getTime() + 60 * 60_000),
           attendeeEmails: [],
         })
       : await createCalendarEventWithMeet({
           summary: meetingSummary,
           description: meetingDescription,
           start: scheduledAt,
-          end: new Date(scheduledAt.getTime() + 45 * 60_000),
+          end: new Date(scheduledAt.getTime() + 60 * 60_000),
           attendeeEmails: [],
           requireMeetLink: true,
         });

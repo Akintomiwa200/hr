@@ -21,25 +21,28 @@ export function slugToProvider(slug: string): IntegrationProvider | null {
   return SLUG_TO_PROVIDER[slug] ?? null;
 }
 
-export function encodeOAuthState(input: {
+type OAuthState = {
   userId: string;
   companyId?: string | null;
   provider?: IntegrationProvider;
-}) {
+  returnTo?: string | null;
+};
+
+/** Only allow internal absolute paths as post-OAuth destinations. */
+export function safeOAuthReturnTo(value?: string | null) {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
+  return trimmed;
+}
+
+export function encodeOAuthState(input: OAuthState) {
   return Buffer.from(JSON.stringify(input)).toString("base64url");
 }
 
-export function decodeOAuthState(state: string): {
-  userId: string;
-  companyId?: string | null;
-  provider?: IntegrationProvider;
-} | null {
+export function decodeOAuthState(state: string): OAuthState | null {
   try {
-    return JSON.parse(Buffer.from(state, "base64url").toString("utf8")) as {
-      userId: string;
-      companyId?: string | null;
-      provider?: IntegrationProvider;
-    };
+    return JSON.parse(Buffer.from(state, "base64url").toString("utf8")) as OAuthState;
   } catch {
     return null;
   }

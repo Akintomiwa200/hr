@@ -315,6 +315,7 @@ model DemoRequest {
   updatedAt   DateTime          @updatedAt
 
   @@index([status, createdAt])
+  @@index([scheduledAt, reminderSentAt])
 }
 
 /// Per-user read receipts for notifications that are derived on the fly

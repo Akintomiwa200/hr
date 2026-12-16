@@ -9,7 +9,7 @@ export default async function DemoRequestsPage() {
   return (
     <div className="w-full space-y-5">
       <PageLiveRefresh types={["demo_request_updated"]} />
-      <PageHeader title="Request Portal" description="Review demo requests received by email and reply to requesters from Smart HR." />
+      <PageHeader title="Request Portal" description="Read every demo request, pick a one-hour slot, and send a personal invitation. Google Meet details are handled automatically." />
       <DemoRequestInbox />
     </div>
   );

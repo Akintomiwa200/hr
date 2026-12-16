@@ -103,8 +103,11 @@ export async function getAuthorizedClient() {
   return getGoogleAuthorizedClient(null);
 }
 
-export function getGoogleAuthUrl(ctx?: import("@/lib/integrations/oauth-env").OAuthRedirectContext) {
-  return getWorkspaceAuthUrl("", ctx);
+export function getGoogleAuthUrl(
+  ctx?: import("@/lib/integrations/oauth-env").OAuthRedirectContext,
+  state = ""
+) {
+  return getWorkspaceAuthUrl(state, ctx);
 }
 
 export async function exchangeGoogleCode(
