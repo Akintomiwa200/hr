@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import {
   disconnectGoogleIntegration,
   getGoogleIntegration,
@@ -7,7 +7,7 @@ import {
 import { getGoogleRedirectUri } from "@/lib/integrations/google/workspace";
 import { isHr, requireSession, unauthorized } from "@/lib/api-auth";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const session = await requireSession();
   if (!session || !isHr(session)) return unauthorized();
 
@@ -18,7 +18,7 @@ export async function GET() {
     email: integration?.email ?? null,
     connectedAt: integration?.connectedAt ?? null,
     calendarId: integration?.calendarId ?? "primary",
-    redirectUri: getGoogleRedirectUri(),
+    redirectUri: getGoogleRedirectUri({ request }),
   });
 }
 

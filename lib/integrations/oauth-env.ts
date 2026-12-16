@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import type { IntegrationProvider } from "@/lib/integrations/types";
-import { isDummyAppUrl, resolveAppUrl } from "@/lib/app-url";
+import { getRequestOrigin, resolveAppUrl } from "@/lib/app-url";
 
 export const GOOGLE_OAUTH_CALLBACK_PATH = "/api/google/callback";
 /** Alternate callback registered in some Google Cloud Console setups. */
@@ -25,38 +25,51 @@ function oauthOrigin(ctx?: OAuthRedirectContext) {
 function resolveRedirectUri(
   envValue: string | undefined,
   fallbackPath: string,
-  ctx?: OAuthRedirectContext
+  ctx?: OAuthRedirectContext,
+  useRequestOrigin = false
 ) {
-  const liveOrigin = oauthOrigin(ctx);
   const explicit = envValue?.trim();
+  const contextOrigin = ctx?.origin ? trimSlash(ctx.origin) : null;
+  const requestOrigin = ctx?.request ? getRequestOrigin(ctx.request) : null;
+  const liveOrigin =
+    contextOrigin ??
+    (useRequestOrigin ? requestOrigin : null) ??
+    oauthOrigin(ctx);
 
   if (explicit) {
-    const url = trimSlash(explicit);
-    if (/\/api\//i.test(url)) {
+    if (/\/api\//i.test(explicit)) {
       try {
-        const parsed = new URL(url.includes("://") ? url : `http://${url}`);
-        if (isDummyAppUrl(url) && !isDummyAppUrl(liveOrigin)) {
-          return `${liveOrigin}${parsed.pathname}${parsed.search}`;
+        const parsed = new URL(explicit.includes("://") ? explicit : `http://${explicit}`);
+        // Google must return to the origin the user is actually on. Keeping the
+        // request host avoids sending a localhost user to production, or a
+        // Vercel user to a stale APP_URL from another host.
+        if (useRequestOrigin && (contextOrigin || requestOrigin)) {
+          return `${trimSlash(liveOrigin)}${parsed.pathname}${parsed.search}`;
         }
         return `${parsed.protocol}//${parsed.host}${parsed.pathname}${parsed.search}`;
       } catch {
-        return url;
+        return trimSlash(explicit);
       }
+    }
+    if (useRequestOrigin && (contextOrigin || requestOrigin)) {
+      return `${trimSlash(liveOrigin)}${fallbackPath}`;
     }
     return `${trimSlash(explicit)}${fallbackPath}`;
   }
 
-  return `${liveOrigin}${fallbackPath}`;
+  return `${trimSlash(liveOrigin)}${fallbackPath}`;
 }
 
 /**
- * Must match Authorized redirect URIs in Google Cloud Console.
+ * Must match Authorized redirect URIs in Google Cloud Console. The request
+ * host wins so local and Vercel deployments each use their own callback.
  */
 export function getGoogleRedirectUri(ctx?: OAuthRedirectContext) {
   return resolveRedirectUri(
     process.env.GOOGLE_REDIRECT_URI,
     GOOGLE_OAUTH_CALLBACK_PATH,
-    ctx
+    ctx,
+    true
   );
 }
 

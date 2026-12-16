@@ -70,11 +70,12 @@ function originFromHeaders(headers: HeaderSource) {
   return trimSlash(`${protocolFromHeaders(headers, host)}://${host}`);
 }
 
-function originFromNextUrl(request: NextRequest) {
+/** The exact origin the browser used, including localhost during development. */
+export function getRequestOrigin(request: NextRequest) {
   const host =
     request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
     request.nextUrl.host;
-  if (!host || isLocalHostName(host.split(":")[0] ?? host)) return null;
+  if (!host) return null;
 
   const proto =
     request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
@@ -82,6 +83,17 @@ function originFromNextUrl(request: NextRequest) {
     "https";
 
   return trimSlash(`${proto}://${host}`);
+}
+
+function originFromNextUrl(request: NextRequest) {
+  const origin = getRequestOrigin(request);
+  if (!origin) return null;
+
+  try {
+    return isLocalHostName(new URL(origin).hostname) ? null : origin;
+  } catch {
+    return null;
+  }
 }
 
 /**

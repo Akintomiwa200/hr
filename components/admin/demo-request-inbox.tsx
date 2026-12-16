@@ -223,6 +223,26 @@ export function DemoRequestInbox() {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("google");
+    if (!result) return;
+
+    if (result === "connected") {
+      notify.success("Google Calendar connected. You can schedule demos now.");
+    } else if (result === "denied") {
+      notify.error("Google Calendar connection was cancelled. Try again when you're ready.");
+    } else if (result === "not-configured") {
+      notify.error("Google Calendar is not configured for this app yet.");
+    } else {
+      notify.error("Google Calendar could not be connected. Check the OAuth redirect URI and try again.");
+    }
+
+    params.delete("google");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, []);
+
   useAppEvents({ types: ["demo_request_updated"], onEvent: () => { void load(); } });
 
   const visible = useMemo(
@@ -251,7 +271,7 @@ export function DemoRequestInbox() {
       return;
     }
     if (!googleStatus?.connected) {
-      notify.error("Connect Google Calendar before scheduling a demo.");
+      notify.error("Use “Connect Google Calendar” above, then come back to send the invitation.");
       return;
     }
 
