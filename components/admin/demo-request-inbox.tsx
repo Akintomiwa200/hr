@@ -31,6 +31,19 @@ function formatDate(value: string | null) {
   });
 }
 
+function formatInboxDate(value: string | null) {
+  if (!value) return "—";
+  return new Date(value).toLocaleString("en-NG", {
+    timeZone: "Africa/Lagos",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
 function formatDay(value: string) {
   return new Date(value).toLocaleDateString("en-NG", {
     timeZone: "Africa/Lagos",
@@ -276,9 +289,9 @@ export function DemoRequestInbox() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-xl">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-violet-600">Request Portal</p>
-            <h2 className="mt-2 text-xl font-semibold text-gray-900">Every “request a demo” in one place.</h2>
+            <h2 className="mt-2 text-xl font-semibold text-gray-900">Demo requests from the website land here.</h2>
             <p className="mt-2 text-sm leading-6 text-gray-600">
-              Read each request, choose a time that suits your team, and send a personal invitation. Smart HR books the one-hour meeting and sends the Meet link an hour before it starts.
+              Open a request, choose a one-hour slot in WAT, and send a reply. Smart HR creates the Meet event and emails the link an hour before the demo.
             </p>
           </div>
           <InboxSketch />
@@ -347,72 +360,94 @@ export function DemoRequestInbox() {
           </div>
         ) : (
           <div className="space-y-3 p-4 sm:p-5">
-            {visible.map((item) => (
-              <article
-                key={item.id}
-                className={`rounded-xl border border-gray-200 border-l-4 bg-white p-5 transition hover:border-gray-300 ${
-                  item.status === "PENDING" ? "border-l-amber-400" : "border-l-emerald-500"
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
+            {visible.map((item) => {
+              const isPending = item.status === "PENDING";
+              return (
+                <article
+                  key={item.id}
+                  className="overflow-hidden rounded-xl border border-[#e6e7ec] bg-white transition hover:border-[#cfc7e9] hover:shadow-[0_10px_30px_rgba(23,21,43,0.05)]"
+                >
+                  <div className="flex items-start gap-4 px-5 py-5">
                     <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                      item.status === "PENDING" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"
+                      isPending ? "bg-[#f3efff] text-[#5b43c5]" : "bg-emerald-50 text-emerald-700"
                     }`}>
                       {item.email.slice(0, 1).toUpperCase()}
                     </span>
-                    <div className="min-w-0">
-                      <a href={`mailto:${item.email}`} className="break-all text-sm font-semibold text-gray-900 hover:text-violet-700">
-                        {item.email}
-                      </a>
-                      <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
-                        <Clock3 className="h-3.5 w-3.5" />
-                        Received {formatDate(item.createdAt)} WAT
-                      </p>
-                    </div>
-                  </div>
-                  <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-                    item.status === "PENDING" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"
-                  }`}>
-                    {item.status === "PENDING" ? "Needs a reply" : "Replied"}
-                  </span>
-                </div>
 
-                {item.status === "PENDING" ? (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
-                    <p className="text-xs text-gray-500">Pick a time and send a short, personal invitation.</p>
-                    <button
-                      onClick={() => openReply(item)}
-                      className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700"
-                    >
-                      <Mail className="h-4 w-4" />
-                      Reply &amp; schedule
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
-                        <Check className="h-3.5 w-3.5" />
-                        Reply sent {formatDate(item.respondedAt)}
-                      </span>
-                      {item.scheduledAt && (
-                        <span className="inline-flex items-center gap-1.5 font-medium text-violet-700">
-                          <CalendarDays className="h-3.5 w-3.5" />
-                          Demo {formatDay(item.scheduledAt)}, {formatTime(item.scheduledAt)}–{formatTime(endOfDemo(item.scheduledAt))} WAT
-                        </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className={`h-1.5 w-1.5 rounded-full ${isPending ? "bg-amber-500" : "bg-emerald-500"}`} aria-hidden="true" />
+                            <h3 className="text-[15px] font-semibold text-gray-900">
+                              {isPending ? "Demo request" : "Demo reply sent"}
+                            </h3>
+                            {isPending && (
+                              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">New</span>
+                            )}
+                          </div>
+                          <a href={`mailto:${item.email}`} className="mt-1 block max-w-full truncate text-sm text-gray-600 hover:text-violet-700">
+                            {item.email}
+                          </a>
+                        </div>
+                        <time dateTime={item.createdAt} className="shrink-0 text-xs text-gray-400">
+                          {formatInboxDate(item.createdAt)} WAT
+                        </time>
+                      </div>
+
+                      {isPending ? (
+                        <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-600">
+                          Asked for a Smart HR walkthrough from the website. They left only an email address.
+                        </p>
+                      ) : (
+                        <div className="mt-3 space-y-2">
+                          <p className="line-clamp-2 whitespace-pre-wrap text-sm leading-6 text-gray-600">{item.responseBody}</p>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Mail className="h-3.5 w-3.5" />
+                              {item.reminderSentAt
+                                ? `Meet link sent ${formatDate(item.reminderSentAt)} WAT`
+                                : "Meet link arrives 1 hour before"}
+                            </span>
+                          </div>
+                        </div>
                       )}
-                      <span className="inline-flex items-center gap-1.5 text-gray-600">
-                        <Mail className="h-3.5 w-3.5" />
-                        {item.reminderSentAt ? `Meet link sent ${formatDate(item.reminderSentAt)}` : "Meet link sent one hour before"}
-                      </span>
                     </div>
-                    <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-700">{item.responseBody}</p>
                   </div>
-                )}
-              </article>
-            ))}
+
+                  <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f0f0f4] bg-[#fcfcfe] px-5 py-3">
+                    {isPending ? (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 text-xs text-gray-500">
+                          <Clock3 className="h-3.5 w-3.5" />
+                          Waiting for a reply
+                        </span>
+                        <button
+                          onClick={() => openReply(item)}
+                          className="inline-flex items-center gap-2 rounded-lg bg-[#17152b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2c264c]"
+                        >
+                          Reply &amp; schedule
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 text-xs text-gray-500">
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          Reply sent {formatDate(item.respondedAt)} WAT
+                        </span>
+                        {item.scheduledAt && (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5b43c5]">
+                            <CalendarDays className="h-3.5 w-3.5" />
+                            Demo {formatDay(item.scheduledAt)} · {formatTime(item.scheduledAt)}–{formatTime(endOfDemo(item.scheduledAt))} WAT
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </footer>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
