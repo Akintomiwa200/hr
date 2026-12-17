@@ -91,40 +91,56 @@ function DepartmentBubbles({
   items: { name: string; count: number; percent: number }[];
 }) {
   const palette = ["#ddd6fe", "#a78bfa", "#7c3aed"];
-  const sizes = [150, 108, 78];
-  if (items.length === 0) {
+
+  // Proportional geometry keeps the cluster (and every label) in the same spot
+  // at any card width. Fixed pixel offsets used to let the larger bubble cover
+  // the smaller ones when the card narrowed. Sizes/left/top are percentages of
+  // the container width, width, and height respectively.
+  const layouts = [
+    [{ size: 56, left: 22, top: 18 }],
+    [
+      { size: 53, left: 8, top: 14 },
+      { size: 40, left: 53, top: 32 },
+    ],
+    [
+      { size: 53, left: 17, top: 8 },
+      { size: 37, left: 61, top: 10 },
+      { size: 25, left: 10, top: 63 },
+    ],
+  ];
+
+  const visible = items.slice(0, 3);
+  if (visible.length === 0) {
     return (
       <div className="flex h-[180px] items-center justify-center text-[13px] text-gray-400">
         No department data yet
       </div>
     );
   }
+
+  const layout = layouts[visible.length - 1];
+
   return (
-    <div className="relative mx-auto h-[200px] w-full max-w-[280px]">
-      {items.map((item, i) => {
-        const size = sizes[i] ?? 70;
-        const positions = [
-          "left-1/2 top-1/2 -translate-x-[58%] -translate-y-[55%]",
-          "right-2 top-6",
-          "bottom-2 left-8",
-        ];
+    <div className="@container relative mx-auto aspect-[7/5] w-full max-w-[280px]">
+      {visible.map((item, i) => {
+        const bubble = layout[i];
         return (
           <div
             key={`${item.name}-${i}`}
             className={cn(
-              "absolute flex flex-col items-center justify-center rounded-full text-center shadow-sm",
-              positions[i],
+              "absolute flex aspect-square flex-col items-center justify-center rounded-full px-[7%] text-center leading-[1.15] shadow-sm",
               i === 0 ? "text-violet-900" : i === 1 ? "text-violet-950" : "text-white"
             )}
             style={{
-              width: size,
-              height: size,
+              width: `${bubble.size}%`,
+              left: `${bubble.left}%`,
+              top: `${bubble.top}%`,
               backgroundColor: palette[i] ?? "#c4b5fd",
-              zIndex: 3 - i,
+              zIndex: visible.length - i,
             }}
           >
-            <span className="px-2 text-[12px] font-semibold leading-tight">{item.name}</span>
-            <span className="text-[11px] opacity-80">
+            <span className="text-[clamp(8px,4.2cqw,12px)] font-semibold">{item.name}</span>
+            <span className="text-[clamp(7px,3.8cqw,11px)] opacity-80">
               {item.percent}%{i === 2 ? ` · ${item.count}` : ""}
             </span>
           </div>

@@ -304,6 +304,8 @@ model DemoRequest {
   email       String
   status      DemoRequestStatus @default(PENDING)
   responseBody String?
+  sentEmailSubject String?
+  sentEmailBody String?
   respondedAt DateTime?
   respondedBy String?
   scheduledAt DateTime?

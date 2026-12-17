@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isDemoRequestModelReady, prisma } from "@/lib/prisma";
 import { badRequest, forbidden, notFound, requireSession, unauthorized } from "@/lib/api-auth";
-import { sendDemoRequestReply } from "@/lib/demo-request-email";
+import { renderDemoRequestReply, sendDemoRequestReply } from "@/lib/demo-request-email";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
+import { runDueDemoRequestReminders } from "@/lib/demo-request-reminders";
 import { cancelCalendarEvent, createCalendarEventWithMeet, updateCalendarEvent } from "@/lib/google-calendar";
 
 const respondSchema = z.object({
@@ -43,7 +44,7 @@ export async function POST(request: Request, { params }: Params) {
 
   const scheduledAt = new Date(parsed.data.scheduledAt);
   const meetingSummary = "Smart HR product demo";
-  const meetingDescription = `Smart HR product demonstration for ${existing.email}. The meeting link will be sent to the requester and Smart HR Super Admins one hour before the scheduled start.`;
+  const meetingDescription = `Smart HR product demonstration for ${existing.email}. The meeting link will be emailed to the requester and Smart HR Super Admins shortly before the scheduled start, normally about one hour before.`;
   let meeting: { eventId: string; meetLink: string | null };
   try {
     meeting = existing.googleCalendarEventId
@@ -91,13 +92,15 @@ export async function POST(request: Request, { params }: Params) {
     return NextResponse.json({ error: "The meeting was created but could not be saved. Please retry." }, { status: 503 });
   }
 
-  const result = await sendDemoRequestReply({
+  const replyInput = {
     email: existing.email,
     message: parsed.data.message,
     receivedAt: existing.createdAt,
     scheduledAt,
     meetingLink,
-  });
+  };
+  const sentEmail = renderDemoRequestReply(replyInput);
+  const result = await sendDemoRequestReply(replyInput);
 
   if (!result.sent) {
     console.error("[demo-request] Response email failed:", result.error);
@@ -112,6 +115,8 @@ export async function POST(request: Request, { params }: Params) {
     data: {
       status: "RESPONDED",
       responseBody: parsed.data.message,
+      sentEmailSubject: sentEmail.subject,
+      sentEmailBody: sentEmail.text,
       respondedAt: new Date(),
       respondedBy: session.id,
       scheduledAt,
@@ -125,6 +130,15 @@ export async function POST(request: Request, { params }: Params) {
     id: updated.id,
     status: updated.status,
   });
+
+  // Short-notice demos cannot wait for the next scheduled reminder pass.
+  // The runner's claim lock keeps this from duplicating a reminder if the
+  // cron/instrumentation check fires at the same moment.
+  if (scheduledAt.getTime() <= Date.now() + 60 * 60 * 1000) {
+    await runDueDemoRequestReminders().catch((error) => {
+      console.error("[demo-request] Immediate reminder check failed:", error);
+    });
+  }
 
   return NextResponse.json({
     request: {

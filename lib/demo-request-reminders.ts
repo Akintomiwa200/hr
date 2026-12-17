@@ -2,15 +2,20 @@ import { prisma } from "@/lib/prisma";
 import { sendDemoMeetingReminder } from "@/lib/demo-request-email";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
 
-/** Sends one reminder as the appointment enters its final hour. Safe across app instances. */
+const REMINDER_LEAD_MS = 60 * 60 * 1000;
+/** Allows a late scheduler run to still deliver a link for a just-started demo. */
+const LATE_DEMO_GRACE_MS = 15 * 60 * 1000;
+
+/** Sends the Meet link once a demo enters its final hour. Safe across app instances. */
 export async function runDueDemoRequestReminders() {
   const now = new Date();
-  const dueBy = new Date(now.getTime() + 60 * 60 * 1000);
+  const earliest = new Date(now.getTime() - LATE_DEMO_GRACE_MS);
+  const dueBy = new Date(now.getTime() + REMINDER_LEAD_MS);
   const staleLock = new Date(now.getTime() - 10 * 60 * 1000);
   const due = await prisma.demoRequest.findMany({
     where: {
       status: "RESPONDED",
-      scheduledAt: { gt: now, lte: dueBy },
+      scheduledAt: { gt: earliest, lte: dueBy },
       meetingLink: { not: null },
       reminderSentAt: null,
       OR: [{ reminderLockedAt: null }, { reminderLockedAt: { lt: staleLock } }],

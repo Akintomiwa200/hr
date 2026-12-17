@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDemoRequestModelReady, prisma } from "@/lib/prisma";
 import { requireSession, forbidden } from "@/lib/api-auth";
+import { platformAdminName } from "@/lib/platform-control";
 
 export async function GET() {
   const session = await requireSession();
@@ -18,6 +19,14 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     take: 300,
   });
+  const responderIds = [...new Set(requests.map((item) => item.respondedBy).filter((id): id is string => Boolean(id)))];
+  const responders = responderIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: responderIds } },
+        select: { id: true, email: true, preferences: true },
+      })
+    : [];
+  const responderById = new Map(responders.map((user) => [user.id, platformAdminName(user.preferences, user.email)]));
 
   return NextResponse.json({
     requests: requests.map((request) => ({
@@ -27,6 +36,7 @@ export async function GET() {
       responseBody: request.responseBody,
       respondedAt: request.respondedAt?.toISOString() ?? null,
       respondedBy: request.respondedBy,
+      respondedByName: request.respondedBy ? responderById.get(request.respondedBy) ?? null : null,
       scheduledAt: request.scheduledAt?.toISOString() ?? null,
       reminderSentAt: request.reminderSentAt?.toISOString() ?? null,
       createdAt: request.createdAt.toISOString(),

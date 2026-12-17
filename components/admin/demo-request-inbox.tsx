@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -79,7 +80,7 @@ const DEFAULT_DEMO_RESPONSE = `Hello,
 
 Thanks for asking about Smart HR — I'm glad you'd like to see the platform.
 
-I've proposed a one-hour walkthrough below. If that time suits you, we'll send the Google Meet link an hour before we start. If you would prefer another time, just reply and I'll rearrange it.
+I've proposed a one-hour walkthrough below. If that time suits you, we'll send the Google Meet link shortly before we start — normally about an hour before, or right away for short-notice demos. If you would prefer another time, just reply and I'll rearrange it.
 
 We'll keep the session practical: a quick tour of the workspace, then time for your questions. You're welcome to invite colleagues who are part of the evaluation.
 
@@ -179,6 +180,7 @@ function CalendarStatus({ status }: { status: GoogleStatus | null }) {
 }
 
 export function DemoRequestInbox() {
+  const router = useRouter();
   const [requests, setRequests] = useState<DemoRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -253,12 +255,29 @@ export function DemoRequestInbox() {
 
   const scheduledAt = appointmentDate && appointmentTime ? `${appointmentDate}T${appointmentTime}:00+01:00` : "";
 
-  function openReply(item: DemoRequest) {
+  function openDetails(item: DemoRequest) {
+    router.push(`/admin/control/demo-requests/${item.id}`);
+  }
+
+  const openReply = useCallback((item: DemoRequest) => {
     setActiveRequest(item);
     setAppointmentDate("");
     setAppointmentTime("");
     setDrafts((current) => ({ ...current, [item.id]: current[item.id] || DEFAULT_DEMO_RESPONSE }));
-  }
+  }, []);
+
+  useEffect(() => {
+    const replyId = new URLSearchParams(window.location.search).get("reply");
+    if (!replyId) return;
+    const item = requests.find((request) => request.id === replyId);
+    if (!item) return;
+    const timer = window.setTimeout(() => openReply(item), 0);
+    const params = new URLSearchParams(window.location.search);
+    params.delete("reply");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    return () => window.clearTimeout(timer);
+  }, [requests, openReply]);
 
   async function reply(item: DemoRequest) {
     const message = (drafts[item.id] ?? "").trim();
@@ -289,7 +308,12 @@ export function DemoRequestInbox() {
       setActiveRequest(null);
       setAppointmentDate("");
       setAppointmentTime("");
-      notify.success(`Reply sent and demo scheduled for ${formatDay(scheduledAt)}.`);
+      const shortNotice = new Date(scheduledAt).getTime() <= Date.now() + 60 * 60_000;
+      notify.success(
+        shortNotice
+          ? `Reply sent. The Google Meet link is being emailed now for ${formatDay(scheduledAt)}.`
+          : `Reply sent and demo scheduled for ${formatDay(scheduledAt)}.`
+      );
     } catch (e) {
       notify.error(e instanceof Error ? e.message : "Could not send the response.");
     } finally {
@@ -311,7 +335,7 @@ export function DemoRequestInbox() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-violet-600">Request Portal</p>
             <h2 className="mt-2 text-xl font-semibold text-gray-900">Demo requests from the website land here.</h2>
             <p className="mt-2 text-sm leading-6 text-gray-600">
-              Open a request, choose a one-hour slot in WAT, and send a reply. Smart HR creates the Meet event and emails the link an hour before the demo.
+              Open a request, choose a one-hour slot in WAT, and send a reply. Smart HR creates the Meet event and emails the link shortly before the demo — right away for short-notice bookings. Click any card to see the full details and the Meet link.
             </p>
           </div>
           <InboxSketch />
@@ -385,7 +409,17 @@ export function DemoRequestInbox() {
               return (
                 <article
                   key={item.id}
-                  className="overflow-hidden rounded-xl border border-[#e6e7ec] bg-white transition hover:border-[#cfc7e9] hover:shadow-[0_10px_30px_rgba(23,21,43,0.05)]"
+                  tabIndex={0}
+                  aria-label={`Open details for ${item.email}`}
+                  onClick={() => openDetails(item)}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      openDetails(item);
+                    }
+                  }}
+                  className="cursor-pointer overflow-hidden rounded-xl border border-[#e6e7ec] bg-white transition hover:border-[#cfc7e9] hover:shadow-[0_10px_30px_rgba(23,21,43,0.05)] focus:outline-none focus:ring-2 focus:ring-violet-200"
                 >
                   <div className="flex items-start gap-4 px-5 py-5">
                     <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
@@ -406,7 +440,7 @@ export function DemoRequestInbox() {
                               <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">New</span>
                             )}
                           </div>
-                          <a href={`mailto:${item.email}`} className="mt-1 block max-w-full truncate text-sm text-gray-600 hover:text-violet-700">
+                          <a href={`mailto:${item.email}`} onClick={(event) => event.stopPropagation()} className="mt-1 block max-w-full truncate text-sm text-gray-600 hover:text-violet-700">
                             {item.email}
                           </a>
                         </div>
@@ -443,7 +477,7 @@ export function DemoRequestInbox() {
                           Waiting for a reply
                         </span>
                         <button
-                          onClick={() => openReply(item)}
+                          onClick={(event) => { event.stopPropagation(); openReply(item); }}
                           className="inline-flex items-center gap-2 rounded-lg bg-[#17152b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2c264c]"
                         >
                           Reply &amp; schedule
@@ -560,7 +594,7 @@ export function DemoRequestInbox() {
                 )}
 
                 <p className="mt-4 border-t border-gray-100 pt-3 text-xs leading-5 text-gray-500">
-                  The Meet link is generated automatically and kept off this screen. We’ll email it to the customer and Super Admins one hour before the demo. Google Calendar must be connected for Smart HR to schedule the meeting.
+                  The Meet link is generated automatically and emailed to the customer and Super Admins shortly before the demo — immediately when the demo is less than an hour away. You can open any card after scheduling to join from the details view. Google Calendar must be connected first.
                 </p>
               </section>
 
@@ -595,7 +629,7 @@ export function DemoRequestInbox() {
                 <ul className="mt-3 space-y-2 text-xs leading-5 text-violet-900/80">
                   <li className="flex items-start gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-600" />Your note, written in your voice.</li>
                   <li className="flex items-start gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-600" />The proposed date and time in WAT.</li>
-                  <li className="flex items-start gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-600" />A note that the Meet link arrives one hour before.</li>
+                  <li className="flex items-start gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-600" />A note that the Meet link arrives shortly before the demo.</li>
                 </ul>
               </section>
             </div>
@@ -625,6 +659,7 @@ export function DemoRequestInbox() {
           </section>
         </div>
       )}
+
     </div>
   );
 }

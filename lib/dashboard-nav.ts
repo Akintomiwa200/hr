@@ -840,7 +840,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-global-activity",
         href: "/admin/activity",
-        label: "Global activity logs",
+        label: "Activity",
         pageTitle: "Global activity logs",
         icon: ScrollText,
         roles: SUPER_ADMIN_ONLY,
@@ -848,7 +848,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-audit-trail",
         href: "/admin/control/audit-trail",
-        label: "Super Admin audit trail",
+        label: "Audit",
         pageTitle: "Super Admin audit trail",
         icon: NotebookPen,
         roles: SUPER_ADMIN_ONLY,
@@ -869,7 +869,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-impersonation",
         href: "/admin/control/impersonation",
-        label: "Impersonation logs & access",
+        label: "Impersonation",
         pageTitle: "Impersonation logs & access",
         icon: UserSearch,
         roles: SUPER_ADMIN_ONLY,
@@ -877,7 +877,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-users",
         href: "/admin/users",
-        label: "Tenant user directory",
+        label: "Users",
         pageTitle: "Tenant user directory",
         icon: Users,
         roles: SUPER_ADMIN_ONLY,
@@ -885,7 +885,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-staff",
         href: "/admin/control/staff",
-        label: "Platform staff roster",
+        label: "Staff",
         pageTitle: "Platform staff roster",
         icon: UserPlus,
         roles: SUPER_ADMIN_ONLY,
@@ -893,7 +893,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-rbac",
         href: "/admin/control/permissions",
-        label: "Super RBAC & permissions",
+        label: "Permissions",
         pageTitle: "Super RBAC & permissions",
         icon: CheckSquare,
         roles: SUPER_ADMIN_ONLY,
@@ -906,7 +906,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-billing",
         href: "/admin/billing",
-        label: "Billing & plans",
+        label: "Billing",
         pageTitle: "Billing & plans",
         icon: CreditCard,
         roles: SUPER_ADMIN_ONLY,
@@ -914,7 +914,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-usage",
         href: "/admin/control/usage",
-        label: "Usage & metered billing",
+        label: "Usage",
         pageTitle: "Usage & metered billing",
         icon: BarChart3,
         roles: SUPER_ADMIN_ONLY,
@@ -922,7 +922,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-ledger",
         href: "/admin/control/ledger",
-        label: "Invoices & transactions",
+        label: "Ledger",
         pageTitle: "Invoices & transactions",
         icon: Wallet,
         roles: SUPER_ADMIN_ONLY,
@@ -930,7 +930,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-credits",
         href: "/admin/control/credits",
-        label: "Coupons & credit management",
+        label: "Credits",
         pageTitle: "Coupons & credit management",
         icon: HandCoins,
         roles: SUPER_ADMIN_ONLY,
@@ -938,7 +938,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-dunning",
         href: "/admin/control/dunning",
-        label: "Dunning & collections",
+        label: "Collections",
         pageTitle: "Dunning & collections",
         icon: CalendarClock,
         roles: SUPER_ADMIN_ONLY,
@@ -951,7 +951,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-activity",
         href: "/admin/settings",
-        label: "Global core settings",
+        label: "Settings",
         pageTitle: "Global core settings",
         icon: Settings,
         roles: SUPER_ADMIN_ONLY,
@@ -959,7 +959,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-integrations",
         href: "/admin/control/integrations",
-        label: "API & integrations gateway",
+        label: "Integrations",
         pageTitle: "API & integrations gateway",
         icon: Plug2,
         roles: SUPER_ADMIN_ONLY,
@@ -967,7 +967,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-flags",
         href: "/admin/control/feature-flags",
-        label: "Feature flags & canaries",
+        label: "Features",
         pageTitle: "Feature flags & canaries",
         icon: Activity,
         roles: SUPER_ADMIN_ONLY,
@@ -975,7 +975,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-templates",
         href: "/admin/control/templates",
-        label: "Data seeders & templates",
+        label: "Templates",
         pageTitle: "Data seeders & templates",
         icon: BookOpen,
         roles: SUPER_ADMIN_ONLY,
@@ -988,7 +988,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-support",
         href: "/support",
-        label: "Support desk",
+        label: "Support",
         pageTitle: "Support Desk",
         icon: Headset,
         roles: SUPER_ADMIN_ONLY,
@@ -996,7 +996,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-demo-requests",
         href: "/admin/control/demo-requests",
-        label: "Request Portal",
+        label: "Requests",
         pageTitle: "Request Portal",
         icon: Inbox,
         roles: SUPER_ADMIN_ONLY,
@@ -1004,7 +1004,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-broadcasts",
         href: "/admin/control/broadcasts",
-        label: "System broadcasts",
+        label: "Broadcasts",
         pageTitle: "System broadcasts",
         icon: Megaphone,
         roles: SUPER_ADMIN_ONLY,
@@ -1012,7 +1012,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-crm",
         href: "/admin/control/accounts",
-        label: "CRM & account notes",
+        label: "Accounts",
         pageTitle: "CRM & account notes",
         icon: StickyNote,
         roles: SUPER_ADMIN_ONLY,
@@ -1020,7 +1020,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-notifications",
         href: "/admin/control/delivery-logs",
-        label: "Email & notification logs",
+        label: "Delivery",
         pageTitle: "Email & notification logs",
         icon: MessageSquare,
         roles: SUPER_ADMIN_ONLY,
@@ -1041,7 +1041,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-health",
         href: "/admin/control/health",
-        label: "System health & uptime",
+        label: "Health",
         pageTitle: "System health & uptime",
         icon: Activity,
         roles: SUPER_ADMIN_ONLY,
@@ -1049,7 +1049,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-database",
         href: "/admin/control/database",
-        label: "Database & tenant capacity",
+        label: "Database",
         pageTitle: "Database & tenant capacity",
         icon: Router,
         roles: SUPER_ADMIN_ONLY,
@@ -1057,7 +1057,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-backups",
         href: "/admin/control/backups",
-        label: "Backups & disaster recovery",
+        label: "Backups",
         pageTitle: "Backups & disaster recovery",
         icon: Clock,
         roles: SUPER_ADMIN_ONLY,
@@ -1065,7 +1065,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-security",
         href: "/admin/control/security",
-        label: "Security & IP access",
+        label: "Security",
         pageTitle: "Security & IP access",
         icon: CheckSquare,
         roles: SUPER_ADMIN_ONLY,
@@ -1073,7 +1073,7 @@ export const superAdminNavSections: NavSection[] = [
       {
         id: "platform-privacy",
         href: "/admin/control/privacy",
-        label: "Compliance & data privacy",
+        label: "Privacy",
         pageTitle: "Compliance & data privacy",
         icon: ShieldCheck,
         roles: SUPER_ADMIN_ONLY,

@@ -40,6 +40,15 @@ function formatReceivedAt(value?: Date | string) {
   });
 }
 
+/** Keeps reminder copy accurate for both normal and short-notice demos. */
+function reminderTiming(value: Date | string) {
+  const minutes = Math.max(0, Math.round((new Date(value).getTime() - Date.now()) / 60_000));
+  if (minutes === 0) return "starting now";
+  if (minutes === 1) return "starting in 1 minute";
+  if (minutes < 60) return `starting in about ${minutes} minutes`;
+  return "starting in about one hour";
+}
+
 /** HTML email template delivered to platform admins when a visitor requests a demo. */
 export function renderDemoRequestEmail(email: string, receivedAt?: Date | string) {
   const safeEmail = escapeHtml(email);
@@ -137,7 +146,7 @@ export function renderDemoRequestReply(input: DemoRequestReplyInput) {
       input.message,
       "",
       ...(appointment ? ["PROPOSED DEMO APPOINTMENT", `${appointment} (West Africa Time)`, "Please reply to confirm this time or suggest another suitable time.", ""] : []),
-      ...(appointment && input.meetingLink ? ["MEETING LINK", "For security, we will email your meeting link to you and our Smart HR host one hour before the demo begins.", ""] : []),
+      ...(appointment && input.meetingLink ? ["MEETING LINK", "For security, we will email your meeting link to you and our Smart HR host shortly before the demo begins, normally about one hour before.", ""] : []),
       "WHAT HAPPENS NEXT",
       "Please reply to this email if you would like to share more about your organization, the HR processes you want to improve, the number of people on your team, or a suitable time for a conversation. A member of our team can use that information to guide the next discussion.",
       "",
@@ -167,7 +176,7 @@ export function renderDemoRequestReply(input: DemoRequestReplyInput) {
   <h2 style="margin:24px 0 10px;font-size:16px;color:#17152b;">A message from our team</h2>
   <div style="border-left:3px solid #7b61ff;background:#f8f6ff;border-radius:0 12px 12px 0;padding:17px 19px;color:#34394a;">${safeMessage}</div>
   ${appointment ? `<div style="margin:20px 0;border:1px solid #cdebd9;border-radius:14px;background:#f1fbf5;padding:18px 20px;"><div style="margin-bottom:7px;color:#187344;font-size:11px;font-weight:700;letter-spacing:.08em;">PROPOSED DEMO APPOINTMENT</div><div style="font-size:18px;font-weight:700;color:#172b20;">${escapeHtml(appointment)} (West Africa Time)</div><p style="margin:8px 0 0;color:#52655a;font-size:13px;">Please reply to confirm this time or suggest another time that works better for you.</p></div>` : ""}
-  ${appointment && input.meetingLink ? `<p style="margin:0;color:#596174;">We will email the meeting link to you one hour before the demo begins so it is easy to find when you are ready to join.</p>` : ""}
+  ${appointment && input.meetingLink ? `<p style="margin:0;color:#596174;">We will email the meeting link to you shortly before the demo begins, normally about one hour before, so it is easy to find when you are ready to join.</p>` : ""}
   <h2 style="margin:24px 0 8px;font-size:16px;color:#17152b;">What happens next?</h2>
   <p style="margin:0;color:#596174;">Reply to this email to tell us what you would like to see or discuss. You may find it helpful to share your organization's size, the HR processes you want to improve, any questions you have, and a convenient time for a conversation. We will use those details to make the follow-up relevant to you.</p>
   <p style="margin:17px 0 0;color:#596174;">If you did not submit this request, or you no longer wish to be contacted about a demo, reply to this email and let us know.</p>
@@ -201,11 +210,12 @@ export type DemoMeetingReminderInput = {
 /** One-hour reminder delivered to the prospective customer and discreetly BCC'd to Super Admins. */
 export async function sendDemoMeetingReminder(input: DemoMeetingReminderInput) {
   const when = formatReceivedAt(input.scheduledAt);
+  const timing = reminderTiming(input.scheduledAt);
   const safeEmail = escapeHtml(input.email);
   const safeLink = escapeHtml(input.meetingLink);
-  const subject = "Smart HR demo reminder: your meeting link";
+  const subject = `Smart HR demo ${timing} — your meeting link`;
   const text = [
-    "SMART HR | YOUR DEMO STARTS IN ABOUT ONE HOUR",
+    `SMART HR | YOUR DEMO IS ${timing.toUpperCase()}`,
     "",
     `Your Smart HR demo is scheduled for ${when} (West Africa Time).`,
     "",
@@ -220,7 +230,7 @@ export async function sendDemoMeetingReminder(input: DemoMeetingReminderInput) {
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;background:#f4f5f9;font-family:Arial,Helvetica,sans-serif;color:#172033;line-height:1.65;"><div style="max-width:640px;margin:0 auto;padding:28px 16px;"><div style="overflow:hidden;background:#fff;border:1px solid #e7e8ef;border-radius:18px;">
 <div style="background:#17152b;padding:24px 30px;"><div style="font-size:22px;font-weight:700;color:#fff;">Smart HR</div><div style="margin-top:3px;font-size:12px;color:#c9c5e6;">Demo meeting reminder</div></div>
-<div style="padding:30px;"><div style="display:inline-block;border-radius:999px;background:#fff7e6;color:#925f00;padding:5px 11px;font-size:11px;font-weight:700;letter-spacing:.05em;">STARTING IN ABOUT ONE HOUR</div>
+<div style="padding:30px;"><div style="display:inline-block;border-radius:999px;background:#fff7e6;color:#925f00;padding:5px 11px;font-size:11px;font-weight:700;letter-spacing:.05em;">${timing.toUpperCase()}</div>
 <h1 style="margin:16px 0 8px;font-size:24px;line-height:1.3;color:#17152b;">Your Smart HR demo is coming up</h1><p style="margin:0;color:#596174;">Hello, this is a reminder of your scheduled product demonstration with the Smart HR team.</p>
 <div style="margin:22px 0;border:1px solid #e5defe;border-radius:14px;background:#f8f6ff;padding:18px 20px;"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#6b51d8;">SCHEDULED TIME</div><div style="margin-top:5px;font-size:18px;font-weight:700;color:#252b3a;">${escapeHtml(when)} (West Africa Time)</div><div style="margin-top:8px;font-size:12px;color:#73798a;">Contact: ${safeEmail}</div></div>
 <a href="${safeLink}" style="display:inline-block;background:#6b53df;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:700;">Join the demo meeting</a>
