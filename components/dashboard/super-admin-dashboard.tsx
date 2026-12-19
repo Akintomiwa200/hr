@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { CompanyRowMenu } from "@/components/admin/company-row-menu";
 import { DashboardLiveRefresh } from "./dashboard-live-refresh";
+import { DepartmentSplitChart } from "./department-split-chart";
 import { cn } from "@/lib/utils";
 
 type SuperAdminData = Awaited<
@@ -81,71 +82,6 @@ function Donut({ percent }: { percent: number }) {
         <span className="text-[22px] font-bold leading-none text-gray-900">{percent}%</span>
         <span className="mt-1 text-[10px] font-medium text-gray-500">Acceptance</span>
       </div>
-    </div>
-  );
-}
-
-function DepartmentBubbles({
-  items,
-}: {
-  items: { name: string; count: number; percent: number }[];
-}) {
-  const palette = ["#ddd6fe", "#a78bfa", "#7c3aed"];
-
-  // Proportional geometry keeps the cluster (and every label) in the same spot
-  // at any card width. Fixed pixel offsets used to let the larger bubble cover
-  // the smaller ones when the card narrowed. Sizes/left/top are percentages of
-  // the container width, width, and height respectively.
-  const layouts = [
-    [{ size: 56, left: 22, top: 18 }],
-    [
-      { size: 53, left: 8, top: 14 },
-      { size: 40, left: 53, top: 32 },
-    ],
-    [
-      { size: 53, left: 17, top: 8 },
-      { size: 37, left: 61, top: 10 },
-      { size: 25, left: 10, top: 63 },
-    ],
-  ];
-
-  const visible = items.slice(0, 3);
-  if (visible.length === 0) {
-    return (
-      <div className="flex h-[180px] items-center justify-center text-[13px] text-gray-400">
-        No department data yet
-      </div>
-    );
-  }
-
-  const layout = layouts[visible.length - 1];
-
-  return (
-    <div className="@container relative mx-auto aspect-[7/5] w-full max-w-[280px]">
-      {visible.map((item, i) => {
-        const bubble = layout[i];
-        return (
-          <div
-            key={`${item.name}-${i}`}
-            className={cn(
-              "absolute flex aspect-square flex-col items-center justify-center rounded-full px-[7%] text-center leading-[1.15] shadow-sm",
-              i === 0 ? "text-violet-900" : i === 1 ? "text-violet-950" : "text-white"
-            )}
-            style={{
-              width: `${bubble.size}%`,
-              left: `${bubble.left}%`,
-              top: `${bubble.top}%`,
-              backgroundColor: palette[i] ?? "#c4b5fd",
-              zIndex: visible.length - i,
-            }}
-          >
-            <span className="text-[clamp(8px,4.2cqw,12px)] font-semibold">{item.name}</span>
-            <span className="text-[clamp(7px,3.8cqw,11px)] opacity-80">
-              {item.percent}%{i === 2 ? ` · ${item.count}` : ""}
-            </span>
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -440,11 +376,21 @@ export function SuperAdminDashboard({
       {/* Bottom row */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Department split */}
-        <div className="rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)] xl:col-span-3">
-          <p className="text-[15px] font-bold text-gray-900">Department Split</p>
-          <p className="mt-1 text-[12px] text-gray-500">Workforce distribution by team.</p>
-          <div className="mt-2">
-            <DepartmentBubbles items={data.departmentSplit} />
+        <div className="flex flex-col rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)] xl:col-span-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[15px] font-bold text-gray-900">Department Split</p>
+              <p className="mt-1 text-[12px] text-gray-500">Workforce distribution by team.</p>
+            </div>
+            {data.departmentSplit.length > 0 && (
+              <span className="shrink-0 rounded-full bg-violet-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#7C3AED]">
+                {data.departmentSplit.length}{" "}
+                {data.departmentSplit.length === 1 ? "team" : "teams"}
+              </span>
+            )}
+          </div>
+          <div className="mt-3 flex flex-1 flex-col">
+            <DepartmentSplitChart items={data.departmentSplit} />
           </div>
         </div>
 

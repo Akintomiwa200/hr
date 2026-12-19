@@ -801,7 +801,8 @@ export async function getSuperAdminDashboardData() {
     .filter((d) => d.count > 0)
     .sort((a, b) => b.count - a.count);
   const deptTotal = deptSorted.reduce((s, d) => s + d.count, 0) || 1;
-  const departmentSplit = deptSorted.slice(0, 3).map((d) => ({
+  const departmentSplit = deptSorted.map((d) => ({
+    id: d.id,
     name: d.name,
     count: d.count,
     percent: Math.round((d.count / deptTotal) * 100),
