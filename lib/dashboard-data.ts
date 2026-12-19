@@ -598,203 +598,211 @@ export async function getEmployeeDashboardData(
 export async function getSuperAdminDashboardData() {
   const today = startOfDay();
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const prevMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const prevMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0, 23, 59, 59, 999);
   const heatmapStart = new Date(today);
   heatmapStart.setDate(heatmapStart.getDate() - 27);
   const fourMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 3, 1);
-  const nextPayout = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
 
   const [
     companies,
     totalUsers,
-    totalEmployees,
+    usersLastMonth,
+    recentUsers,
     activeCompanies,
     activeEmployees,
-    employeesLastMonth,
-    recentEmployees,
-    pendingApprovals,
-    onLeaveToday,
-    openJobs,
-    activeCandidates,
-    hiredApps,
-    rejectedApps,
-    offeredApps,
-    screeningCount,
-    interviewCount,
-    priorityJobs,
-    hiredForAvg,
+    pendingDemoRequests,
+    respondedDemoRequests,
+    recentDemoRequests,
+    respondedForAvg,
+    openSupportTickets,
+    recentSupportTickets,
     departmentCounts,
-    primaryBranch,
-    latestPayrollRun,
-    attendanceToday,
-    attendanceHeatRows,
-    recentHires,
-    thisMonthAttendanceRate,
-    lastMonthAttendanceRate,
+    auditHeatRows,
   ] = await Promise.all([
     prisma.company.findMany({
       include: { _count: { select: { users: true } } },
       orderBy: { createdAt: "desc" },
     }),
     prisma.user.count({ where: { role: { not: "SUPER_ADMIN" } } }),
-    prisma.employee.count({ where: { status: "ACTIVE" } }),
-    prisma.company.count({ where: { isActive: true } }),
-    prisma.employee.count({ where: { status: "ACTIVE" } }),
-    prisma.employee.count({
-      where: { status: "ACTIVE", createdAt: { lt: monthStart } },
+    prisma.user.count({
+      where: { role: { not: "SUPER_ADMIN" }, createdAt: { lt: monthStart } },
     }),
-    prisma.employee.findMany({
-      where: { status: "ACTIVE" },
-      select: { id: true, firstName: true, lastName: true, avatar: true },
-      orderBy: { hireDate: "desc" },
-      take: 5,
-    }),
-    prisma.leaveRequest.count({ where: { status: "PENDING" } }),
-    prisma.leaveRequest.count({
-      where: {
-        status: "APPROVED",
-        startDate: { lte: today },
-        endDate: { gte: today },
-      },
-    }),
-    prisma.job.count({ where: { status: "OPEN" } }),
-    prisma.jobApplication.count({
-      where: { status: { in: ["APPLIED", "SCREENING", "INTERVIEW", "OFFER"] } },
-    }),
-    prisma.jobApplication.count({ where: { status: "HIRED" } }),
-    prisma.jobApplication.count({ where: { status: "REJECTED" } }),
-    prisma.jobApplication.count({ where: { status: "OFFER" } }),
-    prisma.jobApplication.count({ where: { status: "SCREENING" } }),
-    prisma.jobApplication.count({ where: { status: "INTERVIEW" } }),
-    prisma.job.findMany({
-      where: { status: "OPEN" },
+    prisma.user.findMany({
+      where: { role: { not: "SUPER_ADMIN" } },
       select: {
         id: true,
-        title: true,
-        location: true,
-        _count: { select: { applications: true } },
+        email: true,
+        employee: { select: { firstName: true, lastName: true, avatar: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 4,
     }),
-    prisma.jobApplication.findMany({
-      where: { status: "HIRED" },
-      select: { appliedAt: true, updatedAt: true },
-      orderBy: { updatedAt: "desc" },
-      take: 40,
-    }),
+    prisma.company.count({ where: { isActive: true, isLocked: false } }),
+    prisma.employee.count({ where: { status: "ACTIVE" } }),
+    prisma.demoRequest.count({ where: { status: "PENDING" } }).catch(() => 0),
+    prisma.demoRequest.count({ where: { status: "RESPONDED" } }).catch(() => 0),
+    prisma.demoRequest
+      .findMany({
+        where: { status: "PENDING" },
+        select: { id: true, email: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 4,
+      })
+      .catch(() => []),
+    prisma.demoRequest
+      .findMany({
+        where: { status: "RESPONDED", respondedAt: { not: null } },
+        select: { createdAt: true, respondedAt: true },
+        orderBy: { respondedAt: "desc" },
+        take: 40,
+      })
+      .catch(() => []),
+    prisma.supportTicket
+      .count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } })
+      .catch(() => 0),
+    prisma.supportTicket
+      .findMany({
+        where: { status: { in: ["OPEN", "IN_PROGRESS"] } },
+        select: {
+          id: true,
+          subject: true,
+          priority: true,
+          createdAt: true,
+          company: { select: { name: true } },
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 4,
+      })
+      .catch(() => []),
     prisma.department.findMany({
       include: { _count: { select: { employees: true } } },
       orderBy: { name: "asc" },
     }),
-    prisma.branch.findFirst({
-      where: { isActive: true },
-      orderBy: { createdAt: "asc" },
-      select: { name: true, location: true },
-    }),
-    prisma.payrollRun.findFirst({
-      orderBy: { periodEnd: "desc" },
-      select: {
-        id: true,
-        status: true,
-        periodEnd: true,
-        label: true,
-        employeeCount: true,
-      },
-    }),
-    prisma.attendance.groupBy({
-      by: ["status"],
-      _count: { status: true },
-      where: { date: { gte: today } },
-    }),
-    prisma.attendance.findMany({
-      where: {
-        date: { gte: heatmapStart, lte: today },
-        status: { in: ["PRESENT", "REMOTE", "LATE", "HALF_DAY"] },
-      },
-      select: { date: true },
-    }),
-    prisma.employee.findMany({
-      where: { hireDate: { gte: fourMonthsAgo } },
-      select: { hireDate: true },
-    }),
-    getAttendanceRateForRange(monthStart, today),
-    getAttendanceRateForRange(prevMonthStart, prevMonthEnd),
+    prisma.auditLog
+      .findMany({
+        where: { createdAt: { gte: heatmapStart } },
+        select: { createdAt: true },
+      })
+      .catch(() => []),
   ]);
 
-  const headcountGrowth =
-    employeesLastMonth > 0
-      ? Math.round(((activeEmployees - employeesLastMonth) / employeesLastMonth) * 100)
-      : activeEmployees > 0
+  const userGrowth =
+    usersLastMonth > 0
+      ? Math.round(((totalUsers - usersLastMonth) / usersLastMonth) * 100)
+      : totalUsers > 0
         ? 100
         : 0;
 
-  const decided = hiredApps + rejectedApps;
-  const acceptanceRate = decided > 0 ? Math.round((hiredApps / decided) * 100) : 0;
+  const totalDemos = pendingDemoRequests + respondedDemoRequests;
+  const responseRate =
+    totalDemos > 0 ? Math.round((respondedDemoRequests / totalDemos) * 100) : 0;
 
-  const hireDurations = hiredForAvg
-    .map((app) => {
-      const ms = new Date(app.updatedAt).getTime() - new Date(app.appliedAt).getTime();
-      return Math.max(0, Math.round(ms / (1000 * 60 * 60 * 24)));
+  const responseHours = respondedForAvg
+    .map((req) => {
+      if (!req.respondedAt) return 0;
+      const ms = new Date(req.respondedAt).getTime() - new Date(req.createdAt).getTime();
+      return Math.max(0, ms / (1000 * 60 * 60));
     })
-    .filter((d) => d > 0);
-  const avgHireDays =
-    hireDurations.length > 0
-      ? Math.round(hireDurations.reduce((a, b) => a + b, 0) / hireDurations.length)
+    .filter((h) => h > 0);
+  const avgResponseHours =
+    responseHours.length > 0
+      ? responseHours.reduce((a, b) => a + b, 0) / responseHours.length
       : 0;
+  const avgResponseLabel =
+    avgResponseHours === 0
+      ? "—"
+      : avgResponseHours < 24
+        ? `${Math.max(1, Math.round(avgResponseHours))}h`
+        : `${Math.round(avgResponseHours / 24)}d`;
 
   const dayCounts = new Map<string, number>();
+  const dayLabels = new Map<string, string>();
   for (let i = 0; i < 28; i++) {
     const d = new Date(heatmapStart);
     d.setDate(heatmapStart.getDate() + i);
-    dayCounts.set(d.toISOString().slice(0, 10), 0);
+    const key = d.toISOString().slice(0, 10);
+    dayCounts.set(key, 0);
+    dayLabels.set(
+      key,
+      d.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    );
   }
-  for (const row of attendanceHeatRows) {
-    const key = startOfDay(row.date).toISOString().slice(0, 10);
+  for (const row of auditHeatRows) {
+    const key = startOfDay(row.createdAt).toISOString().slice(0, 10);
     if (dayCounts.has(key)) dayCounts.set(key, (dayCounts.get(key) ?? 0) + 1);
   }
-  const heatValues = [...dayCounts.values()];
+  const heatEntries = [...dayCounts.entries()];
+  const heatValues = heatEntries.map(([, count]) => count);
   const heatMax = Math.max(1, ...heatValues);
-  const attendanceHeatmap = heatValues.map((v) => Math.round((v / heatMax) * 100));
+  const platformHeatmap = heatEntries.map(([key, count]) => ({
+    date: key,
+    label: dayLabels.get(key) ?? key,
+    count,
+    intensity: Math.round((count / heatMax) * 100),
+  }));
+  const thisWeekEvents = heatValues.slice(21).reduce((a, b) => a + b, 0);
+  const prevWeekEvents = heatValues.slice(14, 21).reduce((a, b) => a + b, 0);
+  const total28Events = heatValues.reduce((a, b) => a + b, 0);
+  const activityTrend =
+    prevWeekEvents > 0
+      ? Math.min(
+          999,
+          Math.max(-100, Math.round(((thisWeekEvents - prevWeekEvents) / prevWeekEvents) * 1000) / 10)
+        )
+      : thisWeekEvents > 0
+        ? 100
+        : 0;
 
-  const presentToday =
-    (attendanceToday.find((s) => s.status === "PRESENT")?._count.status ?? 0) +
-    (attendanceToday.find((s) => s.status === "HALF_DAY")?._count.status ?? 0);
-  const remoteToday =
-    attendanceToday.find((s) => s.status === "REMOTE")?._count.status ?? 0;
-  const lateToday =
-    attendanceToday.find((s) => s.status === "LATE")?._count.status ?? 0;
-  const absentToday =
-    attendanceToday.find((s) => s.status === "ABSENT")?._count.status ?? 0;
-  const energyTotal = Math.max(1, presentToday + remoteToday + lateToday + absentToday);
-  const teamEnergy = {
-    energetic: Math.round((presentToday / energyTotal) * 100),
-    balanced: Math.round((remoteToday / energyTotal) * 100),
-    muted: Math.round(((lateToday + absentToday) / energyTotal) * 100),
+  const totalCompanies = companies.length;
+  const activeTenantCount = companies.filter((c) => c.isActive && !c.isLocked).length;
+  const lockedTenantCount = companies.filter((c) => c.isLocked).length;
+  const activeTenantRate =
+    totalCompanies > 0 ? Math.round((activeTenantCount / totalCompanies) * 1000) / 10 : 0;
+
+  const platformSummary =
+    totalCompanies === 0
+      ? "No tenants registered on the platform yet."
+      : lockedTenantCount > 0
+        ? `${activeTenantCount} of ${totalCompanies} tenants active · ${lockedTenantCount} locked · ${thisWeekEvents} ${thisWeekEvents === 1 ? "event" : "events"} this week.`
+        : thisWeekEvents > 0
+          ? `${activeTenantCount} of ${totalCompanies} tenants active · ${thisWeekEvents} ${thisWeekEvents === 1 ? "event" : "events"} this week.`
+          : total28Events > 0
+            ? `${activeTenantCount} of ${totalCompanies} tenants active · ${total28Events} ${total28Events === 1 ? "event" : "events"} in the last 28 days.`
+            : `${activeTenantCount} of ${totalCompanies} tenants active · no audit events logged yet.`;
+
+  const statusTotal = Math.max(1, totalCompanies);
+  const paidActiveCount = companies.filter(
+    (c) => c.isActive && !c.isLocked && c.subscriptionStatus === "ACTIVE"
+  ).length;
+  const trialCount = companies.filter(
+    (c) => c.isActive && !c.isLocked && c.subscriptionStatus === "TRIAL"
+  ).length;
+  const atRiskCount = companies.filter(
+    (c) =>
+      !c.isActive ||
+      c.isLocked ||
+      c.subscriptionStatus === "PAST_DUE" ||
+      c.subscriptionStatus === "CANCELLED"
+  ).length;
+  const tenantStatus = {
+    active: totalCompanies > 0 ? Math.round((paidActiveCount / statusTotal) * 100) : 0,
+    trial: totalCompanies > 0 ? Math.round((trialCount / statusTotal) * 100) : 0,
+    atRisk: totalCompanies > 0 ? Math.round((atRiskCount / statusTotal) * 100) : 0,
   };
 
-  const expectedToday = Math.max(activeEmployees, 1);
-  const todayAttendanceRate = Math.min(
-    100,
-    Math.round(((presentToday + remoteToday + lateToday) / expectedToday) * 1000) / 10
-  );
-  const attendanceTrend = Math.round((thisMonthAttendanceRate - lastMonthAttendanceRate) * 10) / 10;
-
-  const performanceBars = [0, 1, 2, 3].map((offset) => {
+  const tenantGrowthBars = [0, 1, 2, 3].map((offset) => {
     const start = new Date(today.getFullYear(), today.getMonth() - (3 - offset), 1);
     const end = new Date(today.getFullYear(), today.getMonth() - (2 - offset), 0, 23, 59, 59, 999);
-    const count = recentHires.filter((e) => {
-      if (!e.hireDate) return false;
-      const d = new Date(e.hireDate);
-      return d >= start && d <= end;
+    const count = companies.filter((c) => {
+      const d = new Date(c.createdAt);
+      return d >= start && d <= end && d >= fourMonthsAgo;
     }).length;
     return {
       label: start.toLocaleString("en-US", { month: "short" }),
       value: count,
     };
   });
-  const perfMax = Math.max(1, ...performanceBars.map((b) => b.value));
+  const growthMax = Math.max(1, ...tenantGrowthBars.map((b) => b.value));
 
   const deptSorted = [...departmentCounts]
     .map((d) => ({ id: d.id, name: d.name, count: d._count.employees }))
@@ -808,54 +816,76 @@ export async function getSuperAdminDashboardData() {
     percent: Math.round((d.count / deptTotal) * 100),
   }));
 
-  const daysInMonth = nextPayout.getDate();
+  const upcomingRenewal = companies
+    .filter((c) => c.currentPeriodEnd && new Date(c.currentPeriodEnd) >= today)
+    .map((c) => new Date(c.currentPeriodEnd as Date))
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+  const nextRenewal = upcomingRenewal ?? monthEnd;
+  const daysInMonth = monthEnd.getDate();
   const cycleComplete = Math.min(100, Math.round((today.getDate() / daysInMonth) * 100));
+  const pastDueCount = companies.filter(
+    (c) => c.subscriptionStatus === "PAST_DUE" || c.isLocked
+  ).length;
 
-  const hqLabel = primaryBranch
-    ? primaryBranch.name.toLowerCase().includes("hq")
-      ? primaryBranch.name
-      : `HQ ${primaryBranch.location || primaryBranch.name}`
-    : companies[0]?.name
-      ? `HQ ${companies[0].name}`
-      : "Platform HQ";
+  const priorityRequests = [
+    ...recentDemoRequests.map((req) => ({
+      id: `demo-${req.id}`,
+      href: `/admin/control/demo-requests/${req.id}`,
+      title: req.email,
+      meta: "Demo request · Pending",
+      createdAt: new Date(req.createdAt).getTime(),
+    })),
+    ...recentSupportTickets.map((ticket) => ({
+      id: `ticket-${ticket.id}`,
+      href: "/support",
+      title: ticket.subject,
+      meta: `${ticket.company.name} · ${ticket.priority} priority`,
+      createdAt: new Date(ticket.createdAt).getTime(),
+    })),
+  ]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 4);
+
+  const pendingRequests = pendingDemoRequests + openSupportTickets;
 
   return {
     companies,
     totalUsers,
     totalEmployees: activeEmployees,
-    activeCompanies,
-    pendingApprovals,
-    onLeaveToday,
-    openJobs,
-    activeCandidates,
-    screeningCount,
-    interviewCount,
-    acceptanceRate,
-    offeredApps,
-    avgHireDays,
-    headcountGrowth,
-    recentEmployees,
-    priorityJobs,
-    departmentSplit,
-    hqLabel,
-    hqOpen: activeCompanies > 0,
-    payroll: {
-      nextPayout: nextPayout.toISOString(),
-      cycleComplete,
-      status: latestPayrollRun?.status ?? "DRAFT",
-      label: latestPayrollRun?.label ?? null,
-      employeeCount: latestPayrollRun?.employeeCount ?? 0,
-    },
-    attendance: {
-      rate: todayAttendanceRate,
-      trend: attendanceTrend,
-      heatmap: attendanceHeatmap,
-    },
-    performanceBars: performanceBars.map((b) => ({
-      ...b,
-      height: Math.round((b.value / perfMax) * 100),
+    userGrowth,
+    recentUsers: recentUsers.map((u) => ({
+      id: u.id,
+      label: u.employee
+        ? `${u.employee.firstName.charAt(0)}${u.employee.lastName.charAt(0)}`.toUpperCase()
+        : u.email.slice(0, 2).toUpperCase(),
+      avatar: u.employee?.avatar ?? null,
+      name: u.employee ? `${u.employee.firstName} ${u.employee.lastName}` : u.email,
     })),
-    teamEnergy,
+    activeCompanies,
+    pendingRequests,
+    pendingDemoRequests,
+    openSupportTickets,
+    responseRate,
+    avgResponseLabel,
+    priorityRequests,
+    departmentSplit,
+    platformLive: activeCompanies > 0,
+    billing: {
+      nextRenewal: nextRenewal.toISOString(),
+      cycleComplete,
+      pastDueCount,
+    },
+    platformActivity: {
+      rate: activeTenantRate,
+      trend: activityTrend,
+      heatmap: platformHeatmap,
+      summary: platformSummary,
+    },
+    tenantGrowthBars: tenantGrowthBars.map((b) => ({
+      ...b,
+      height: Math.round((b.value / growthMax) * 100),
+    })),
+    tenantStatus,
   };
 }
 

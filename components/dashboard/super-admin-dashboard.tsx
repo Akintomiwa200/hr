@@ -6,11 +6,11 @@ import {
   Download,
   Filter,
   LayoutGrid,
+  LifeBuoy,
   List,
-  MapPin,
   Plus,
   Search,
-  UserRound,
+  ShieldCheck,
 } from "lucide-react";
 import { CompanyRowMenu } from "@/components/admin/company-row-menu";
 import { DashboardLiveRefresh } from "./dashboard-live-refresh";
@@ -34,11 +34,7 @@ function formatHeaderDate(date: Date) {
   return { day, label: `${weekday}, ${month}` };
 }
 
-function initials(firstName: string, lastName: string) {
-  return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
-}
-
-function HeatCell({ intensity }: { intensity: number }) {
+function HeatCell({ intensity, title }: { intensity: number; title?: string }) {
   const tone =
     intensity >= 80
       ? "bg-[#6d28d9]"
@@ -49,10 +45,10 @@ function HeatCell({ intensity }: { intensity: number }) {
           : intensity > 0
             ? "bg-[#ede9fe]"
             : "bg-[#f3f4f6]";
-  return <span className={cn("h-2.5 rounded-sm", tone)} />;
+  return <span className={cn("h-2.5 rounded-sm", tone)} title={title} />;
 }
 
-function Donut({ percent }: { percent: number }) {
+function Donut({ percent, label = "Response" }: { percent: number; label?: string }) {
   const r = 36;
   const c = 2 * Math.PI * r;
   const offset = c - (Math.min(100, Math.max(0, percent)) / 100) * c;
@@ -80,7 +76,7 @@ function Donut({ percent }: { percent: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-[22px] font-bold leading-none text-gray-900">{percent}%</span>
-        <span className="mt-1 text-[10px] font-medium text-gray-500">Acceptance</span>
+        <span className="mt-1 text-[10px] font-medium text-gray-500">{label}</span>
       </div>
     </div>
   );
@@ -131,20 +127,24 @@ export function SuperAdminDashboard({
   const { day, label } = formatHeaderDate(now);
   const greeting = greetingForHour(now.getHours());
   const [pipelineView, setPipelineView] = useState<"board" | "list">("board");
-  const [roleFilter, setRoleFilter] = useState("");
+  const [requestFilter, setRequestFilter] = useState("");
 
-  const nextPayoutLabel = new Date(data.payroll.nextPayout).toLocaleDateString("en-US", {
+  const nextRenewalLabel = new Date(data.billing.nextRenewal).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
 
-  const filteredJobs = data.priorityJobs.filter((job) =>
-    job.title.toLowerCase().includes(roleFilter.trim().toLowerCase())
-  );
+  const filteredRequests = data.priorityRequests.filter((item) => {
+    const q = requestFilter.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.title.toLowerCase().includes(q) || item.meta.toLowerCase().includes(q)
+    );
+  });
 
-  const growthPositive = data.headcountGrowth >= 0;
-  const attendancePositive = data.attendance.trend >= 0;
+  const growthPositive = data.userGrowth >= 0;
+  const activityPositive = data.platformActivity.trend >= 0;
 
   return (
     <div className="w-full space-y-5 bg-[#F8F9FB] -mx-1 px-1 sm:px-0">
@@ -187,48 +187,51 @@ export function SuperAdminDashboard({
           </h1>
           <p className="mt-1 text-[13px] text-gray-500">
             You have{" "}
-            <span className="font-semibold text-gray-800">{data.pendingApprovals}</span> pending
-            approvals today.
+            <span className="font-semibold text-gray-800">{data.pendingRequests}</span> pending
+            requests today.
           </p>
         </div>
       </header>
 
       {/* Top row */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
-        {/* Payroll */}
+        {/* Billing */}
         <div className="relative overflow-hidden rounded-[22px] bg-[#14131F] p-5 text-white shadow-[0_16px_40px_-20px_rgba(20,19,31,0.65)] xl:col-span-3 min-h-[210px] flex flex-col">
           <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-violet-500/20 blur-2xl" />
           <span className="relative inline-flex w-fit rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-violet-200 ring-1 ring-white/10">
-            Finance
+            Billing
           </span>
           <p className="relative mt-5 text-[15px] font-medium text-white/90">
-            Next Payout:{" "}
-            <span className="font-semibold text-white">{nextPayoutLabel}</span>
+            Next Renewal:{" "}
+            <span className="font-semibold text-white">{nextRenewalLabel}</span>
           </p>
           <div className="relative mt-5">
             <div className="mb-2 flex items-center justify-between text-[11px] text-white/60">
-              <span>{data.payroll.cycleComplete}% Cycle Complete</span>
+              <span>{data.billing.cycleComplete}% Cycle Complete</span>
+              {data.billing.pastDueCount > 0 && (
+                <span className="text-rose-300">{data.billing.pastDueCount} past due</span>
+              )}
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-white/10">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#7C3AED] to-[#A78BFA]"
-                style={{ width: `${data.payroll.cycleComplete}%` }}
+                style={{ width: `${data.billing.cycleComplete}%` }}
               />
             </div>
           </div>
           <Link
-            href="/payroll"
+            href="/admin/billing"
             className="relative mt-auto inline-flex w-full items-center justify-center rounded-2xl bg-white py-3 text-[13px] font-semibold text-gray-900 transition hover:bg-violet-50"
           >
-            Run Payroll
+            Manage Billing
           </Link>
         </div>
 
-        {/* Headcount */}
+        {/* Platform Users */}
         <div className="rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)] xl:col-span-2 min-h-[210px] flex flex-col">
           <div className="flex items-start justify-between gap-2">
             <p className="text-[42px] font-bold leading-none tracking-tight text-gray-900">
-              {data.totalEmployees}
+              {data.totalUsers}
             </p>
             <span
               className={cn(
@@ -237,102 +240,113 @@ export function SuperAdminDashboard({
               )}
             >
               {growthPositive ? "+" : ""}
-              {data.headcountGrowth}%
+              {data.userGrowth}%
             </span>
           </div>
-          <p className="mt-2 text-[13px] font-medium text-gray-500">Headcount</p>
+          <p className="mt-2 text-[13px] font-medium text-gray-500">Platform Users</p>
           <div className="mt-auto flex items-center pt-6">
             <div className="flex -space-x-2">
-              {data.recentEmployees.slice(0, 3).map((emp) =>
-                emp.avatar ? (
+              {data.recentUsers.slice(0, 3).map((usr) =>
+                usr.avatar ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    key={emp.id}
-                    src={emp.avatar}
-                    alt={emp.firstName}
+                    key={usr.id}
+                    src={usr.avatar}
+                    alt={usr.name}
                     className="h-8 w-8 rounded-full border-2 border-white object-cover"
                   />
                 ) : (
                   <span
-                    key={emp.id}
+                    key={usr.id}
                     className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-violet-100 text-[10px] font-bold text-violet-700"
+                    title={usr.name}
                   >
-                    {initials(emp.firstName, emp.lastName)}
+                    {usr.label}
                   </span>
                 )
               )}
             </div>
             {data.activeCompanies > 0 && (
-              <span className="ml-2 text-[12px] font-semibold text-gray-500">
+              <span
+                className="ml-2 text-[12px] font-semibold text-gray-500"
+                title="Active tenants"
+              >
                 +{data.activeCompanies}
               </span>
             )}
           </div>
         </div>
 
-        {/* HQ + On Leave stack */}
+        {/* Platform Control + Open Tickets stack */}
         <div className="flex flex-col gap-4 xl:col-span-2">
           <div className="flex flex-1 flex-col justify-between rounded-[22px] bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] p-5 text-white shadow-[0_14px_32px_-16px_rgba(124,58,237,0.55)] min-h-[96px]">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="flex items-center gap-1.5 text-[14px] font-semibold leading-snug">
-                  <MapPin className="h-3.5 w-3.5 opacity-80" />
-                  {data.hqLabel}
+                  <ShieldCheck className="h-3.5 w-3.5 opacity-80" />
+                  Platform Control
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium">
                 <span
                   className={cn(
                     "h-1.5 w-1.5 rounded-full",
-                    data.hqOpen ? "bg-emerald-300" : "bg-amber-300"
+                    data.platformLive ? "bg-emerald-300" : "bg-amber-300"
                   )}
                 />
-                {data.hqOpen ? "Open" : "Idle"}
+                {data.platformLive ? "Live" : "Idle"}
               </span>
             </div>
           </div>
           <div className="flex flex-1 items-center gap-3 rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)] min-h-[96px]">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-500">
-              <UserRound className="h-5 w-5" />
+              <LifeBuoy className="h-5 w-5" />
             </span>
             <div>
               <p className="text-[22px] font-bold leading-none text-gray-900">
-                {data.onLeaveToday}
+                {data.openSupportTickets}
               </p>
-              <p className="mt-1 text-[13px] font-medium text-gray-500">On Leave</p>
+              <p className="mt-1 text-[13px] font-medium text-gray-500">Open Tickets</p>
             </div>
           </div>
         </div>
 
-        {/* Attendance */}
+        {/* Active Tenants & Platform Activity */}
         <div className="rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)] xl:col-span-5 min-h-[210px] flex flex-col">
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <p className="text-[34px] font-bold leading-none tracking-tight text-gray-900">
-                  {data.attendance.rate.toFixed(1)}%
+                  {data.platformActivity.rate.toFixed(1)}%
                 </p>
                 <span
                   className={cn(
                     "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                    attendancePositive
+                    activityPositive
                       ? "bg-emerald-50 text-emerald-600"
                       : "bg-rose-50 text-rose-600"
                   )}
+                  title="Week-over-week platform audit event change"
                 >
-                  {attendancePositive ? "+" : ""}
-                  {data.attendance.trend}%
+                  {activityPositive ? "+" : ""}
+                  {data.platformActivity.trend}%
                 </span>
               </div>
-              <p className="mt-2 text-[13px] font-medium text-gray-500">Attendance</p>
+              <p className="mt-2 text-[13px] font-medium text-gray-500">Active Tenants</p>
             </div>
           </div>
           <div className="mt-5 grid grid-cols-7 gap-1.5">
-            {data.attendance.heatmap.map((intensity, i) => (
-              <HeatCell key={i} intensity={intensity} />
+            {data.platformActivity.heatmap.map((cell) => (
+              <HeatCell
+                key={cell.date}
+                intensity={cell.intensity}
+                title={`${cell.label} · ${cell.count} ${cell.count === 1 ? "event" : "events"}`}
+              />
             ))}
           </div>
-          <p className="mt-auto pt-4 text-[12px] text-gray-400">Excellent streak this week.</p>
+          <p className="mt-auto pt-4 text-[12px] text-gray-400">
+            {data.platformActivity.summary}
+          </p>
         </div>
       </section>
 
@@ -341,29 +355,29 @@ export function SuperAdminDashboard({
         <div className="rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)]">
           <div className="flex items-start justify-between gap-2">
             <p className="text-[34px] font-bold leading-none tracking-tight text-gray-900">
-              {data.openJobs}
+              {data.pendingDemoRequests}
             </p>
             <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#7C3AED]">
-              Active
+              Pending
             </span>
           </div>
-          <p className="mt-2 text-[13px] font-medium text-gray-500">Open Roles</p>
+          <p className="mt-2 text-[13px] font-medium text-gray-500">Demo Requests</p>
         </div>
 
         <div className="flex items-center justify-center rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)]">
-          <Donut percent={data.acceptanceRate} />
+          <Donut percent={data.responseRate} label="Response" />
         </div>
 
         <div className="rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)]">
-          <p className="text-[13px] font-semibold text-gray-900">Q4 Performance</p>
+          <p className="text-[13px] font-semibold text-gray-900">Tenant Growth</p>
           <div className="mt-4 flex h-[88px] items-end justify-between gap-2 px-1">
-            {data.performanceBars.map((bar) => (
+            {data.tenantGrowthBars.map((bar) => (
               <div key={bar.label} className="flex flex-1 flex-col items-center gap-1.5">
                 <div className="flex h-[72px] w-full items-end justify-center">
                   <div
                     className="w-full max-w-[28px] rounded-t-lg bg-gradient-to-t from-[#6D28D9] to-[#C4B5FD]"
                     style={{ height: `${Math.max(12, bar.height)}%` }}
-                    title={`${bar.value} hires`}
+                    title={`${bar.value} ${bar.value === 1 ? "tenant" : "tenants"}`}
                   />
                 </div>
                 <span className="text-[10px] font-medium text-gray-400">{bar.label}</span>
@@ -394,12 +408,14 @@ export function SuperAdminDashboard({
           </div>
         </div>
 
-        {/* Pipeline */}
+        {/* Request Pipeline */}
         <div className="rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)] xl:col-span-6 flex flex-col">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <p className="text-[15px] font-bold text-gray-900">Pipeline Activity</p>
-              <p className="mt-1 text-[12px] text-gray-500">Manage your active candidates.</p>
+              <p className="text-[15px] font-bold text-gray-900">Request Pipeline</p>
+              <p className="mt-1 text-[12px] text-gray-500">
+                Manage pending demos &amp; support tickets.
+              </p>
             </div>
             <div className="inline-flex rounded-xl bg-gray-100 p-1">
               <button
@@ -435,14 +451,15 @@ export function SuperAdminDashboard({
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
               <input
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
-                placeholder="Filter by role."
+                value={requestFilter}
+                onChange={(e) => setRequestFilter(e.target.value)}
+                placeholder="Filter requests."
                 className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-3 text-[13px] text-gray-800 outline-none ring-[#7C3AED]/30 placeholder:text-gray-400 focus:bg-white focus:ring-2"
               />
             </div>
             <button
               type="button"
+              onClick={() => setRequestFilter("")}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2.5 text-[12px] font-semibold text-gray-600 hover:bg-gray-50"
             >
               <Filter className="h-3.5 w-3.5" />
@@ -453,14 +470,14 @@ export function SuperAdminDashboard({
           <div className="mt-4 flex flex-wrap items-center gap-4 text-[12px]">
             <span className="inline-flex items-center gap-1.5 text-gray-600">
               <span className="h-2 w-2 rounded-full bg-amber-400" />
-              Screening · {data.screeningCount}
+              Demos · {data.pendingDemoRequests}
             </span>
             <span className="inline-flex items-center gap-1.5 text-gray-600">
               <span className="h-2 w-2 rounded-full bg-[#7C3AED]" />
-              Interview · {data.interviewCount}
+              Tickets · {data.openSupportTickets}
             </span>
             <span className="ml-auto inline-flex items-center gap-2 text-[13px] font-semibold text-gray-900">
-              {data.avgHireDays}d Avg hire time
+              {data.avgResponseLabel} Avg response
               <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-600">
                 live
               </span>
@@ -477,21 +494,23 @@ export function SuperAdminDashboard({
                 pipelineView === "board" ? "grid sm:grid-cols-2" : "flex flex-col"
               )}
             >
-              {filteredJobs.length > 0 ? (
-                filteredJobs.map((job) => (
+              {filteredRequests.length > 0 ? (
+                filteredRequests.map((item) => (
                   <Link
-                    key={job.id}
-                    href={`/recruitment/${job.id}`}
+                    key={item.id}
+                    href={item.href}
                     className="rounded-xl border border-gray-100 bg-gray-50/80 px-3.5 py-3 transition hover:border-violet-200 hover:bg-violet-50/40"
                   >
-                    <p className="text-[13px] font-semibold text-gray-900">{job.title}</p>
-                    <p className="mt-0.5 text-[11px] text-gray-500">
-                      {job.location} · {job._count.applications} applicants
+                    <p className="truncate text-[13px] font-semibold text-gray-900">
+                      {item.title}
                     </p>
+                    <p className="mt-0.5 text-[11px] text-gray-500">{item.meta}</p>
                   </Link>
                 ))
               ) : (
-                <p className="text-[13px] text-gray-400 py-2">No open roles match this filter.</p>
+                <p className="text-[13px] text-gray-400 py-2">
+                  No open requests match this filter.
+                </p>
               )}
             </div>
           </div>
@@ -499,13 +518,13 @@ export function SuperAdminDashboard({
           <div className="mt-auto pt-5">
             <div className="flex flex-col gap-3 rounded-2xl bg-[#14131F] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[14px] font-semibold text-white">Review Candidates</p>
+                <p className="text-[14px] font-semibold text-white">Review Requests</p>
                 <p className="mt-0.5 text-[12px] text-white/55">
-                  {data.activeCandidates} active in pipeline
+                  {data.pendingRequests} open across platform
                 </p>
               </div>
               <Link
-                href="/recruitment/candidates"
+                href="/admin/control/demo-requests"
                 className="inline-flex items-center justify-center rounded-xl bg-[#7C3AED] px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-[#6D28D9]"
               >
                 Start Review
@@ -514,14 +533,14 @@ export function SuperAdminDashboard({
           </div>
         </div>
 
-        {/* Team energy */}
+        {/* Tenant status */}
         <div className="rounded-[22px] border border-gray-100/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_28px_-18px_rgba(16,24,40,0.14)] xl:col-span-3">
-          <p className="text-[15px] font-bold text-gray-900">Team Energy</p>
-          <p className="mt-1 text-[12px] text-gray-500">Weekly sentiment analysis.</p>
+          <p className="text-[15px] font-bold text-gray-900">Tenant Status</p>
+          <p className="mt-1 text-[12px] text-gray-500">Subscription health mix.</p>
           <div className="mt-6 space-y-5">
-            <EnergyBar label="Energetic" value={data.teamEnergy.energetic} variant="energetic" />
-            <EnergyBar label="Balanced" value={data.teamEnergy.balanced} variant="balanced" />
-            <EnergyBar label="Muted" value={data.teamEnergy.muted} variant="muted" />
+            <EnergyBar label="Active" value={data.tenantStatus.active} variant="energetic" />
+            <EnergyBar label="Trial" value={data.tenantStatus.trial} variant="balanced" />
+            <EnergyBar label="At Risk" value={data.tenantStatus.atRisk} variant="muted" />
           </div>
         </div>
       </section>
@@ -578,12 +597,18 @@ export function SuperAdminDashboard({
                       <span
                         className={cn(
                           "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                          company.isActive
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-gray-100 text-gray-500"
+                          company.isLocked
+                            ? "bg-rose-50 text-rose-700"
+                            : company.isActive
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-gray-100 text-gray-500"
                         )}
                       >
-                        {company.isActive ? "Active" : "Inactive"}
+                        {company.isLocked
+                          ? "Locked"
+                          : company.isActive
+                            ? "Active"
+                            : "Inactive"}
                       </span>
                     </td>
                     <td className="px-1 py-3">
