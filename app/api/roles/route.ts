@@ -29,7 +29,7 @@ export async function GET() {
   const scope = getCompanyScope(guard.session);
 
   const roles = await prisma.roleDefinition.findMany({
-    where: scope.companyId ? { companyId: scope.companyId } : {},
+    where: scope.companyId ? { companyId: scope.companyId } : { companyId: { not: null } },
     include: { _count: { select: { employees: true } } },
     orderBy: { createdAt: "asc" },
   });

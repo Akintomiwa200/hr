@@ -13,6 +13,25 @@ export async function requirePlatformAdmin(): Promise<SessionUser> {
   return session;
 }
 
+/** Check a granular platform permission on an already-fetched session. */
+export function hasPlatformPermission(
+  session: Pick<SessionUser, "role" | "platformPermissions">,
+  permissionId: string
+): boolean {
+  if (session.role !== "SUPER_ADMIN") return false;
+  if (!Array.isArray(session.platformPermissions)) return true;
+  return session.platformPermissions.includes(permissionId);
+}
+
+/** Server-page guard that requires both SUPER_ADMIN role and a granular permission. */
+export async function requirePlatformPermission(permissionId: string): Promise<SessionUser> {
+  const session = await requirePlatformAdmin();
+  if (!hasPlatformPermission(session, permissionId)) {
+    redirect("/dashboard");
+  }
+  return session;
+}
+
 export function formatPlatformDateTime(value: Date | string | null | undefined) {
   if (!value) return "—";
   return new Date(value).toLocaleString("en-NG", {

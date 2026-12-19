@@ -1,0 +1,222 @@
+import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import {
+  badRequest,
+  forbidden,
+  notFound,
+  requireSession,
+  unauthorized,
+} from "@/lib/api-auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
+import {
+  buildPlatformRoleWhere,
+  getPlatformRbacSnapshot,
+  hasAllRootCapabilities,
+  parsePlatformOverrides,
+  parseUserPreferences,
+  PLATFORM_CORE_PERMISSION_ID,
+  PLATFORM_PERMISSION_SET,
+  resolveEffectivePlatformPermissions,
+  ALL_PLATFORM_PERMISSION_IDS,
+} from "@/lib/platform-rbac";
+import { parseStoredPermissions } from "@/lib/permissions";
+import { audit } from "@/lib/audit";
+import { broadcastAppEvent } from "@/lib/realtime-broadcast";
+
+type LifecycleAction = "activate" | "deactivate" | "archive" | "restore";
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await requireSession();
+  if (!session) return unauthorized();
+  if (
+    !hasPlatformPermission(session, "platform.rbac.manage") &&
+    !hasPlatformPermission(session, "platform.staff.manage")
+  ) {
+    return forbidden();
+  }
+
+  const { id } = await params;
+  const target = await prisma.user.findFirst({
+    where: { id, role: "SUPER_ADMIN" },
+    select: {
+      id: true,
+      email: true,
+      isActive: true,
+      archivedAt: true,
+      preferences: true,
+    },
+  });
+  if (!target) return notFound();
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return badRequest("Invalid request body.");
+  }
+
+  const currentSnapshot = await getPlatformRbacSnapshot();
+  const targetDTO = currentSnapshot.staff.find((s) => s.id === target.id);
+  const activeRootAdmins = currentSnapshot.staff.filter(
+    (s) => s.status === "ACTIVE" && s.isRootAccess
+  );
+  const isLastActiveRoot =
+    Boolean(targetDTO?.isRootAccess && targetDTO.status === "ACTIVE") &&
+    activeRootAdmins.length <= 1;
+
+  // Handle lifecycle actions
+  if (typeof body.action === "string") {
+    if (!hasPlatformPermission(session, "platform.staff.manage")) {
+      return forbidden();
+    }
+    const action = body.action as LifecycleAction;
+    if (!["activate", "deactivate", "archive", "restore"].includes(action)) {
+      return badRequest("Unknown account action.");
+    }
+    if ((action === "deactivate" || action === "archive") && target.id === session.id) {
+      return badRequest("You cannot deactivate or archive your own account.");
+    }
+    if ((action === "deactivate" || action === "archive") && isLastActiveRoot) {
+      return badRequest(
+        "At least one active full-access Super Admin must remain enabled."
+      );
+    }
+
+    const updateData =
+      action === "deactivate"
+        ? { isActive: false }
+        : action === "archive"
+          ? { isActive: false, archivedAt: new Date() }
+          : { isActive: true, archivedAt: null };
+
+    await prisma.user.update({ where: { id: target.id }, data: updateData });
+
+    await audit({
+      actor: session,
+      module: "platform-rbac",
+      action:
+        action === "deactivate"
+          ? "SUSPEND"
+          : action === "archive"
+            ? "ARCHIVE"
+            : "REACTIVATE",
+      entityId: target.id,
+      entityLabel: target.email,
+      meta: { action },
+    });
+
+    revalidatePath("/admin/control/permissions");
+    revalidatePath("/admin/control/staff");
+    broadcastAppEvent("settings_updated", { source: "platform_rbac", userId: target.id });
+
+    const snapshot = await getPlatformRbacSnapshot();
+    return NextResponse.json({ snapshot });
+  }
+
+  // Handle role assignment and/or per-user overrides
+  if (!hasPlatformPermission(session, "platform.rbac.manage")) {
+    return forbidden();
+  }
+
+  const prefs = parseUserPreferences(target.preferences);
+  let nextRoleId =
+    typeof prefs.platformRoleId === "string" ? prefs.platformRoleId : targetDTO?.roleId ?? null;
+  let nextRoleLabel = targetDTO?.roleLabel ?? "Super Admin";
+  let nextRolePerms = targetDTO
+    ? currentSnapshot.roles.find((r) => r.id === targetDTO.roleId)?.permissions ??
+      ALL_PLATFORM_PERMISSION_IDS
+    : ALL_PLATFORM_PERMISSION_IDS;
+
+  if (typeof body.roleId === "string" && body.roleId.trim()) {
+    const requestedRole = await prisma.roleDefinition.findFirst({
+      where: { ...buildPlatformRoleWhere(), id: body.roleId.trim() },
+    });
+    if (!requestedRole) {
+      return badRequest("Selected platform role was not found.");
+    }
+    if (!requestedRole.isActive) {
+      return badRequest("Cannot assign an inactive platform role.");
+    }
+    nextRoleId = requestedRole.id;
+    nextRoleLabel = requestedRole.label;
+    nextRolePerms =
+      parseStoredPermissions(requestedRole.permissions) ?? ALL_PLATFORM_PERMISSION_IDS;
+  }
+
+  let nextOverrides = parsePlatformOverrides(prefs);
+  if (body.overrides && typeof body.overrides === "object") {
+    const raw = body.overrides as { allow?: unknown; deny?: unknown };
+    const allow = Array.isArray(raw.allow)
+      ? Array.from(
+          new Set(
+            raw.allow.filter(
+              (p): p is string =>
+                typeof p === "string" && PLATFORM_PERMISSION_SET.has(p)
+            )
+          )
+        )
+      : [];
+    const denySet = new Set(
+      Array.isArray(raw.deny)
+        ? raw.deny.filter(
+            (p): p is string =>
+              typeof p === "string" &&
+              PLATFORM_PERMISSION_SET.has(p) &&
+              p !== PLATFORM_CORE_PERMISSION_ID
+          )
+        : []
+    );
+    nextOverrides = {
+      allow: allow.filter((p) => !denySet.has(p)),
+      deny: Array.from(denySet),
+    };
+  }
+
+  const nextEffective = resolveEffectivePlatformPermissions(nextRolePerms, nextOverrides);
+  const stillRoot = hasAllRootCapabilities(nextEffective);
+
+  if (isLastActiveRoot && !stillRoot) {
+    return badRequest(
+      "Cannot restrict the last active full-access Super Admin account."
+    );
+  }
+  if (target.id === session.id && !nextEffective.includes("platform.rbac.manage")) {
+    return badRequest("You cannot remove RBAC management access from your own account.");
+  }
+
+  prefs.platformRoleId = nextRoleId;
+  if (nextOverrides.allow.length === 0 && nextOverrides.deny.length === 0) {
+    delete prefs.platformOverrides;
+  } else {
+    prefs.platformOverrides = nextOverrides;
+  }
+
+  await prisma.user.update({
+    where: { id: target.id },
+    data: { preferences: JSON.stringify(prefs) },
+  });
+
+  await audit({
+    actor: session,
+    module: "platform-rbac",
+    action: body.overrides !== undefined ? "SETTING" : "UPDATE",
+    entityId: target.id,
+    entityLabel: target.email,
+    meta: {
+      previousRole: targetDTO?.roleLabel ?? "Super Admin",
+      newRole: nextRoleLabel,
+      allowOverrides: nextOverrides.allow.length,
+      denyOverrides: nextOverrides.deny.length,
+      effectivePermissions: nextEffective.length,
+    },
+  });
+
+  revalidatePath("/admin/control/permissions");
+  revalidatePath("/admin/control/staff");
+  broadcastAppEvent("settings_updated", { source: "platform_rbac", userId: target.id });
+
+  const snapshot = await getPlatformRbacSnapshot();
+  return NextResponse.json({ snapshot });
+}

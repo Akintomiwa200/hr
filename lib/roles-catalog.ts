@@ -23,6 +23,8 @@ export function normalizeRoleInput(role?: string | Role | null): Role {
 export function roleDefinitionCompanyWhere(
   scope: CompanyScope
 ): Prisma.RoleDefinitionWhereInput {
-  if (scope.isPlatformAdmin && !scope.companyId) return {};
+  if (scope.isPlatformAdmin && !scope.companyId) {
+    return { companyId: { not: null } };
+  }
   return { companyId: scope.companyId };
 }

@@ -12,6 +12,7 @@ import {
   parseStoredPermissions,
   withAlwaysAllowedPermissions,
 } from "@/lib/permissions";
+import { resolveSessionPlatformAccess } from "@/lib/platform-rbac";
 
 export interface SessionUser {
   id: string;
@@ -35,6 +36,12 @@ export interface SessionUser {
    * page access.
    */
   permissions?: string[];
+  /** Assigned platform RBAC role (for SUPER_ADMIN accounts only). */
+  platformRoleId?: string | null;
+  platformRoleKey?: string;
+  platformRoleLabel?: string;
+  /** Effective granular platform permission ids (for SUPER_ADMIN accounts). */
+  platformPermissions?: string[];
 }
 
 const secret = new TextEncoder().encode(
@@ -187,9 +194,27 @@ export async function getSession(): Promise<SessionUser | null> {
       definition?.isActive && definition.permissions != null
         ? parseStoredPermissions(definition.permissions)
         : null;
-    const permissions = storedPermissions
+    let permissions = storedPermissions
       ? withAlwaysAllowedPermissions(storedPermissions)
       : undefined;
+
+    let platformRoleId: string | null | undefined;
+    let platformRoleKey: string | undefined;
+    let platformRoleLabel: string | undefined;
+    let platformPermissions: string[] | undefined;
+
+    if (effectiveRole === Role.SUPER_ADMIN) {
+      const access = await resolveSessionPlatformAccess(dbUser.preferences).catch(() => null);
+      if (access) {
+        platformRoleId = access.platformRoleId;
+        platformRoleKey = access.platformRoleKey;
+        platformRoleLabel = access.platformRoleLabel;
+        platformPermissions = access.platformPermissions;
+        if (access.navPermissions) {
+          permissions = access.navPermissions;
+        }
+      }
+    }
 
     return {
       id: dbUser.id,
@@ -201,6 +226,10 @@ export async function getSession(): Promise<SessionUser | null> {
       employeeId: dbUser.employee?.id,
       roleDefinitionId: definition?.isActive ? definition.id : null,
       permissions,
+      platformRoleId,
+      platformRoleKey,
+      platformRoleLabel,
+      platformPermissions,
       firstName: dbUser.employee?.firstName || userPrefs.firstName || defaultFirst,
       lastName: dbUser.employee?.lastName || userPrefs.lastName || defaultLast,
       avatar: userPrefs.avatar,
