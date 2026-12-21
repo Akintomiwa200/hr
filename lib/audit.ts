@@ -1,7 +1,69 @@
+import { isIP } from "node:net";
+import { headers } from "next/headers";
 import type { Prisma } from "@prisma/client";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
+
+const IP_HEADERS = [
+  "cf-connecting-ip",
+  "x-vercel-forwarded-for",
+  "true-client-ip",
+  "fly-client-ip",
+  "x-real-ip",
+  "x-client-ip",
+  "x-forwarded-for",
+] as const;
+
+function normalizeIp(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let candidate = raw.trim().replace(/^["']|["']$/g, "");
+  if (!candidate || candidate.toLowerCase() === "unknown") return null;
+
+  // Strip brackets and optional port on IPv6: [2001:db8::1]:443
+  const bracketed = candidate.match(/^\[([^\]]+)\](?::\d+)?$/);
+  if (bracketed) candidate = bracketed[1];
+
+  // Strip optional port on IPv4: 203.0.113.10:54321
+  const ipv4WithPort = candidate.match(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/);
+  if (ipv4WithPort) candidate = ipv4WithPort[1];
+
+  // Unwrap IPv4-mapped IPv6 addresses: ::ffff:203.0.113.10
+  const mappedIpv4 = candidate.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
+  if (mappedIpv4) candidate = mappedIpv4[1];
+
+  return isIP(candidate) ? candidate : null;
+}
+
+function extractIpFromHeaders(headerStore: Headers): string | null {
+  for (const name of IP_HEADERS) {
+    const value = headerStore.get(name);
+    if (!value) continue;
+    for (const part of value.split(",")) {
+      const ip = normalizeIp(part);
+      if (ip) return ip;
+    }
+  }
+
+  const forwarded = headerStore.get("forwarded");
+  if (forwarded) {
+    const match = forwarded.match(/for=(?:"([^"]+)"|([^;,\s]+))/i);
+    const ip = normalizeIp(match?.[1] ?? match?.[2]);
+    if (ip) return ip;
+  }
+
+  return null;
+}
+
+/** Reads the caller's client IP from the active Next.js request headers. */
+export async function resolveRequestIp(): Promise<string | null> {
+  try {
+    const headerStore = await headers();
+    return extractIpFromHeaders(headerStore);
+  } catch {
+    return null;
+  }
+}
 
 export const auditModules = [
   "dashboard",
@@ -74,25 +136,30 @@ export function actorDisplayName(actor: AuditActor): string {
 
 /** Fire-and-forget write; never throws into the calling route. */
 export function audit(entry: AuditEntry) {
+  const ipPromise = entry.ipAddress
+    ? Promise.resolve(normalizeIp(entry.ipAddress) ?? entry.ipAddress.trim())
+    : resolveRequestIp();
   const meta = {
     ...entry.meta,
     ...(entry.actor.platformContext ? { platformAdminContext: true } : {}),
   } as Prisma.InputJsonObject;
-  return prisma.auditLog
-    .create({
-      data: {
-        companyId: entry.actor.companyId ?? null,
-        actorUserId: entry.actor.id,
-        actorName: actorDisplayName(entry.actor),
-        actorRole: entry.actor.role,
-        action: entry.action,
-        module: entry.module,
-        entityId: entry.entityId ?? null,
-        entityLabel: entry.entityLabel ?? null,
-        meta,
-        ipAddress: entry.ipAddress ?? null,
-      },
-    })
+  return ipPromise
+    .then((ipAddress) =>
+      prisma.auditLog.create({
+        data: {
+          companyId: entry.actor.companyId ?? null,
+          actorUserId: entry.actor.id,
+          actorName: actorDisplayName(entry.actor),
+          actorRole: entry.actor.role,
+          action: entry.action,
+          module: entry.module,
+          entityId: entry.entityId ?? null,
+          entityLabel: entry.entityLabel ?? null,
+          meta,
+          ipAddress,
+        },
+      })
+    )
     .then((row) => {
       broadcastAppEvent("audit_updated", { companyId: row.companyId, id: row.id });
       return row;

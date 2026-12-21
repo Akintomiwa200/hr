@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Activity, Building2, Clock3, Users } from "lucide-react";
+import { Activity, Building2, ChevronRight, Clock3, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageHeader, StatCard } from "@/components/ui";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
+import { ClickableAuditRow } from "@/components/admin/clickable-audit-row";
 import {
   formatPlatformDateTime,
   platformStatusClass,
@@ -73,11 +74,17 @@ export default async function PlatformAuditTrailPage() {
                 <th className="px-5 py-3 font-semibold">Company</th>
                 <th className="px-5 py-3 font-semibold">Entity</th>
                 <th className="px-5 py-3 font-semibold">IP</th>
+                <th className="w-10 px-4 py-3 font-semibold">
+                  <span className="sr-only">Details</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
               {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-gray-50/60">
+                <ClickableAuditRow
+                  key={log.id}
+                  href={`/admin/control/audit-trail/${log.id}`}
+                >
                   <td className="whitespace-nowrap px-5 py-3 text-[12px] text-gray-500">
                     {formatPlatformDateTime(log.createdAt)}
                   </td>
@@ -125,15 +132,28 @@ export default async function PlatformAuditTrailPage() {
                   <td className="max-w-[220px] truncate px-5 py-3 text-[12px] text-gray-500">
                     {log.entityLabel ?? "—"}
                   </td>
-                  <td className="whitespace-nowrap px-5 py-3 font-mono text-[11px] text-gray-400">
+                  <td
+                    className={`whitespace-nowrap px-5 py-3 font-mono text-[11px] ${
+                      log.ipAddress ? "text-gray-600" : "text-gray-400"
+                    }`}
+                  >
                     {log.ipAddress ?? "—"}
                   </td>
-                </tr>
+                  <td className="px-4 py-3 text-right">
+                    <Link
+                      href={`/admin/control/audit-trail/${log.id}`}
+                      aria-label={`View details for ${log.entityLabel ?? log.module}`}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 hover:bg-violet-100/70 hover:text-violet-700"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Link>
+                  </td>
+                </ClickableAuditRow>
               ))}
               {logs.length === 0 && (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-5 py-12 text-center text-sm text-gray-500"
                   >
                     Nothing has been recorded yet. New administrator actions

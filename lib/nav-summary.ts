@@ -92,18 +92,13 @@ export async function getNotificationFeed(session: SessionUser): Promise<Notific
           }
         : null;
 
-  const userPrefs = await prisma.user.findUnique({
-    where: { id: session.id },
-    select: { preferences: true },
-  });
-  const preferences = parseUserPreferences(userPrefs?.preferences);
-
   const teamWhere =
     session.employeeId && role === "MANAGER"
       ? { managerId: session.employeeId, status: "ACTIVE" as const, ...orgEmployee }
       : null;
 
   const [
+    userPrefs,
     dbNotifications,
     unreadDbCount,
     recentAnnouncements,
@@ -117,6 +112,10 @@ export async function getNotificationFeed(session: SessionUser): Promise<Notific
     pendingResignations,
     myResignationUpdates,
   ] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.id },
+      select: { preferences: true },
+    }),
     getUserNotifications(session.id, FEED_LIMIT),
     getUnreadNotificationCount(session.id),
     prisma.announcement.findMany({
@@ -236,6 +235,8 @@ export async function getNotificationFeed(session: SessionUser): Promise<Notific
         })
       : Promise.resolve([]),
   ]);
+
+  const preferences = parseUserPreferences(userPrefs?.preferences);
 
   const notifications: NavNotification[] = dbNotifications.map((n) => ({
     ...notificationToNavItem(n),
@@ -409,13 +410,6 @@ export async function getNavSummary(session: SessionUser): Promise<NavSummary> {
   const orgEmployee = employeeCompanyWhere(scope);
   const canInvite = canManageEmployees(role);
 
-  const currentEmployee = session.employeeId
-    ? await prisma.employee.findUnique({
-        where: { id: session.employeeId },
-        select: { departmentId: true },
-      })
-    : null;
-
   const [feed, teamMembers, departmentPeers, pendingDemoRequestCount] = await Promise.all([
     getNotificationFeed(session),
     canViewTeamScope(role) && session.employeeId
@@ -432,24 +426,33 @@ export async function getNavSummary(session: SessionUser): Promise<NavSummary> {
           take: 6,
         })
       : Promise.resolve([]),
-    session.employeeId && currentEmployee?.departmentId
-      ? prisma.employee.findMany({
-          where: {
-            status: "ACTIVE",
-            id: { not: session.employeeId },
-            departmentId: currentEmployee.departmentId,
-            ...orgEmployee,
-          },
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            avatar: true,
-            jobTitle: true,
-          },
-          orderBy: { firstName: "asc" },
-          take: 6,
-        })
+    session.employeeId
+      ? prisma.employee
+          .findUnique({
+            where: { id: session.employeeId },
+            select: { departmentId: true },
+          })
+          .then((currentEmployee) =>
+            currentEmployee?.departmentId
+              ? prisma.employee.findMany({
+                  where: {
+                    status: "ACTIVE",
+                    id: { not: session.employeeId },
+                    departmentId: currentEmployee.departmentId,
+                    ...orgEmployee,
+                  },
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    avatar: true,
+                    jobTitle: true,
+                  },
+                  orderBy: { firstName: "asc" },
+                  take: 6,
+                })
+              : []
+          )
       : Promise.resolve([]),
     role === "SUPER_ADMIN" && isDemoRequestModelReady()
       ? prisma.demoRequest.count({ where: { status: "PENDING" } })

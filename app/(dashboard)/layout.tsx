@@ -29,7 +29,7 @@ export default async function DashboardLayout({
 
   const firstName = session.firstName || "User";
   const lastName = session.lastName || "";
-  const [navSummary, currencyCode, company, bonusesEnabled] = await Promise.all([
+  const [navSummary, currencyCode, company, bonusesEnabled, employeeProfile] = await Promise.all([
     getNavSummary(session),
     getAppCurrencyCode(),
     session.companyId
@@ -39,6 +39,12 @@ export default async function DashboardLayout({
         })
       : Promise.resolve(null),
     isBonusModuleEnabled(session.companyId),
+    session.employeeId
+      ? prisma.employee.findUnique({
+          where: { id: session.employeeId },
+          select: { avatar: true },
+        })
+      : Promise.resolve(null),
   ]);
 
 // DEMO MODE: payment gates disabled — see comment.md to re-enable.
@@ -64,13 +70,6 @@ export default async function DashboardLayout({
     ? company.logo.startsWith("data:")
       ? company.logo
       : `${company.logo}${company.logo.includes("?") ? "&" : "?"}v=${new Date(company.updatedAt).getTime()}`
-    : null;
-
-  const employeeProfile = session.employeeId
-    ? await prisma.employee.findUnique({
-        where: { id: session.employeeId },
-        select: { avatar: true },
-      })
     : null;
 
   return (

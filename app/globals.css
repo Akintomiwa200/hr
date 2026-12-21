@@ -99,6 +99,130 @@
   animation: not-found-enter 0.5s ease-out both;
 }
 
+@property --app-loading-pct {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: false;
+}
+
+@keyframes app-loading-count {
+  from {
+    --app-loading-pct: 0;
+  }
+  to {
+    --app-loading-pct: 99;
+  }
+}
+
+@keyframes app-loading-wave-front-advance {
+  from {
+    -webkit-mask-position-x: 88%;
+    mask-position-x: 88%;
+  }
+  to {
+    -webkit-mask-position-x: 4%;
+    mask-position-x: 4%;
+  }
+}
+
+@keyframes app-loading-wave-back-advance {
+  from {
+    -webkit-mask-position-x: 85%;
+    mask-position-x: 85%;
+  }
+  to {
+    -webkit-mask-position-x: 2%;
+    mask-position-x: 2%;
+  }
+}
+
+@keyframes app-loading-wave-ripple-down {
+  from {
+    -webkit-mask-position-y: 0;
+    mask-position-y: 0;
+  }
+  to {
+    -webkit-mask-position-y: 1.15em;
+    mask-position-y: 1.15em;
+  }
+}
+
+@keyframes app-loading-wave-ripple-up {
+  from {
+    -webkit-mask-position-y: 1.15em;
+    mask-position-y: 1.15em;
+  }
+  to {
+    -webkit-mask-position-y: 0;
+    mask-position-y: 0;
+  }
+}
+
+.app-loading-wordmark {
+  contain: layout style paint;
+}
+
+.app-loading-wave-back,
+.app-loading-wave-front {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 100' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M0 0 L120 0 C120 12 132 13 132 25 C132 37 120 38 120 50 C120 62 108 63 108 75 C108 87 120 88 120 100 L0 100 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 100' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M0 0 L120 0 C120 12 132 13 132 25 C132 37 120 38 120 50 C120 62 108 63 108 75 C108 87 120 88 120 100 L0 100 Z'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: repeat-y;
+  mask-repeat: repeat-y;
+  -webkit-mask-size: 240% 1.15em;
+  mask-size: 240% 1.15em;
+}
+
+.app-loading-wave-back {
+  -webkit-mask-position-x: 85%;
+  mask-position-x: 85%;
+  animation: app-loading-wave-ripple-up 1.35s linear 1 forwards;
+}
+
+.app-loading-wave-back-auto {
+  animation:
+    app-loading-wave-back-advance 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    app-loading-wave-ripple-up 1.35s linear 1 forwards;
+}
+
+.app-loading-wave-front {
+  color: #7c3aed;
+  -webkit-mask-position-x: 88%;
+  mask-position-x: 88%;
+  animation: app-loading-wave-ripple-down 1.35s linear 1 forwards;
+}
+
+.app-loading-wave-front-auto {
+  animation:
+    app-loading-wave-front-advance 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    app-loading-wave-ripple-down 1.35s linear 1 forwards;
+}
+
+.app-loading-counter {
+  contain: layout style paint;
+  counter-reset: app-loading-pct var(--app-loading-pct);
+  animation: app-loading-count 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.app-loading-counter::before {
+  content: counter(app-loading-pct);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-loading-wave-back,
+  .app-loading-wave-back-auto,
+  .app-loading-wave-front,
+  .app-loading-wave-front-auto {
+    animation: none;
+    -webkit-mask-position-x: 5%;
+    mask-position-x: 5%;
+  }
+
+  .app-loading-counter {
+    animation: none;
+    --app-loading-pct: 99;
+  }
+}
+
 /* Rich text surface used by the manager Daily reporting editor. */
 .daily-report-content > *:first-child {
   margin-top: 0;

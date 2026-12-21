@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { Role } from "@prisma/client";
@@ -92,7 +93,7 @@ export async function createSession(user: SessionUser) {
   });
 }
 
-export async function getSession(): Promise<SessionUser | null> {
+export const getSession = cache(async (): Promise<SessionUser | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
@@ -112,6 +113,12 @@ export async function getSession(): Promise<SessionUser | null> {
         preferences: true,
         isActive: true,
         archivedAt: true,
+        company: {
+          select: {
+            id: true,
+            isLocked: true,
+          },
+        },
         employee: {
           select: {
             id: true,
@@ -159,12 +166,17 @@ export async function getSession(): Promise<SessionUser | null> {
     }
     let locked = false;
     if (companyId) {
-      const company = await prisma.company.findUnique({
-        where: { id: companyId },
-        select: { id: true, isLocked: true },
-      });
-      if (!company) companyId = null;
-      else locked = !!company.isLocked;
+      if (companyId === dbUser.companyId) {
+        if (!dbUser.company) companyId = null;
+        else locked = !!dbUser.company.isLocked;
+      } else {
+        const company = await prisma.company.findUnique({
+          where: { id: companyId },
+          select: { id: true, isLocked: true },
+        });
+        if (!company) companyId = null;
+        else locked = !!company.isLocked;
+      }
     }
 
     let userPrefs: Record<string, string> = {};
@@ -237,7 +249,7 @@ export async function getSession(): Promise<SessionUser | null> {
   } catch {
     return null;
   }
-}
+});
 
 export async function destroySession() {
   const cookieStore = await cookies();

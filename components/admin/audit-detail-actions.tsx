@@ -17,10 +17,14 @@ export function AuditDetailActions({
   eventId,
   eventJson,
   links,
+  backHref = "/admin/control/ledger#billing-audit-trail",
+  backLabel = "Full audit trail",
 }: {
   eventId: string;
   eventJson: string;
   links: Array<{ label: string; href: string }>;
+  backHref?: string;
+  backLabel?: string;
 }) {
   const router = useRouter();
   const [copied, setCopied] = useState<"json" | "id" | null>(null);
@@ -89,10 +93,10 @@ export function AuditDetailActions({
             </Link>
           ))}
           <Link
-            href="/admin/control/ledger#billing-audit-trail"
+            href={backHref}
             className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-[12px] font-semibold text-gray-700 hover:border-violet-200 hover:text-[#7B61FF]"
           >
-            <ScrollText className="h-3.5 w-3.5" /> Full audit trail
+            <ScrollText className="h-3.5 w-3.5" /> {backLabel}
           </Link>
         </div>
       </div>
