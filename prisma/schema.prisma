@@ -384,8 +384,8 @@ model Employee {
   requestedStaffChanges                 StaffChangeRequest[]    @relation("StaffChangeRequester")
   trainingRequests                      TrainingRequest[]       @relation("TrainingRequestEmployee")
   reviewedTrainingRequests              TrainingRequest[]       @relation("TrainingRequestReviewer")
-  Employee_EmployeeAdditionalManagers_A Employee[]              @relation("EmployeeAdditionalManagers")
-  Employee_EmployeeAdditionalManagers_B Employee[]              @relation("EmployeeAdditionalManagers")
+  managers                              Employee[]              @relation("EmployeeAdditionalManagers")
+  additionalReports                     Employee[]              @relation("EmployeeAdditionalManagers")
 
   @@index([branchId])
   @@index([biometricPin])
@@ -2351,6 +2351,7 @@ enum IntegrationProvider {
   MICROSOFT_365
   BAMBOOHR
   QUICKBOOKS
+  CUSTOM_WEBHOOK
 }
 
 enum IntegrationStatus {
