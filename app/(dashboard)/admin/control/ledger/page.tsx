@@ -1,153 +1,137 @@
-import Link from "next/link";
-import { Activity, Building2, Clock3, ReceiptText, Wallet } from "lucide-react";
+import { Activity, CircleDollarSign, ReceiptText, Wallet } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageHeader, StatCard } from "@/components/ui";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
+import { BillingLedgerModule } from "@/components/admin/billing-ledger-module";
+import { BillingAuditTrail } from "@/components/admin/billing-audit-trail";
 import {
-  formatPlatformDateTime,
-  platformStatusClass,
-  platformStatusLabel,
-  requirePlatformAdmin,
-} from "@/lib/platform-control";
+  formatLedgerMoney,
+  invoicePaidAmount,
+} from "@/lib/billing-ledger";
+import { requirePlatformAdmin } from "@/lib/platform-control";
 
 export default async function PlatformLedgerPage() {
   await requirePlatformAdmin();
 
-  const logs = await prisma.auditLog.findMany({
-    where: {
-      OR: [
-        { module: "subscription" },
-        { module: "billing" },
-        { action: { contains: "payment", mode: "insensitive" } },
-        { action: { contains: "invoice", mode: "insensitive" } },
-        { entityLabel: { contains: "payment", mode: "insensitive" } },
-      ],
-    },
-    include: { company: { select: { id: true, name: true } } },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-  });
+  const [companies, invoices, transactions, logs] = await Promise.all([
+    prisma.company.findMany({
+      select: { id: true, name: true, slug: true, billingEmail: true, email: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.invoice.findMany({
+      include: {
+        company: { select: { id: true, name: true, slug: true } },
+        transactions: { select: { amount: true, type: true, status: true } },
+      },
+      orderBy: { issuedAt: "desc" },
+      take: 500,
+    }),
+    prisma.transaction.findMany({
+      include: {
+        company: { select: { id: true, name: true, slug: true } },
+        invoice: { select: { invoiceNumber: true } },
+      },
+      orderBy: { happenedAt: "desc" },
+      take: 500,
+    }),
+    prisma.auditLog.findMany({
+      where: {
+        OR: [
+          { module: "billing" },
+          { module: "subscription" },
+          { action: { contains: "payment", mode: "insensitive" } },
+          { action: { contains: "invoice", mode: "insensitive" } },
+        ],
+      },
+      include: { company: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+  ]);
 
-  const companies = new Set(
-    logs.map((log) => log.company?.name).filter(Boolean)
-  ).size;
-  const paymentEvents = logs.filter((log) =>
-    `${log.action} ${log.entityLabel ?? ""}`.toLowerCase().includes("payment")
-  ).length;
-  const subscriptionEvents = logs.filter(
-    (log) => log.module === "subscription"
-  ).length;
+  const invoiceRows = invoices.map((invoice) => ({
+    id: invoice.id,
+    invoiceNumber: invoice.invoiceNumber,
+    companyId: invoice.companyId,
+    companyName: invoice.company.name,
+    companySlug: invoice.company.slug,
+    amount: invoice.amount,
+    currency: invoice.currency,
+    status: invoice.status,
+    issuedAt: invoice.issuedAt.toISOString(),
+    dueAt: invoice.dueAt?.toISOString() ?? null,
+    paidAt: invoice.paidAt?.toISOString() ?? null,
+    reference: invoice.reference,
+    description: invoice.description,
+    transactionCount: invoice.transactions.length,
+  }));
+
+  const transactionRows = transactions.map((txn) => ({
+    id: txn.id,
+    reference: txn.reference,
+    companyId: txn.companyId,
+    companyName: txn.company.name,
+    companySlug: txn.company.slug,
+    invoiceId: txn.invoiceId,
+    invoiceNumber: txn.invoice?.invoiceNumber ?? null,
+    amount: txn.amount,
+    currency: txn.currency,
+    type: txn.type,
+    status: txn.status,
+    provider: txn.provider,
+    method: txn.method,
+    happenedAt: txn.happenedAt.toISOString(),
+    description: txn.description,
+  }));
+
+  const auditRows = logs.map((log) => ({
+    id: log.id,
+    createdAt: log.createdAt.toISOString(),
+    actorName: log.actorName,
+    actorRole: log.actorRole,
+    action: log.action,
+    module: log.module,
+    entityId: log.entityId,
+    entityLabel: log.entityLabel,
+    companyId: log.companyId,
+    companyName: log.company?.name ?? null,
+    ipAddress: log.ipAddress,
+    meta:
+      log.meta && typeof log.meta === "object" && !Array.isArray(log.meta)
+        ? (log.meta as Record<string, unknown>)
+        : null,
+  }));
+
+  const paidAmount = invoices.reduce(
+    (sum, invoice) => sum + invoicePaidAmount(invoice.transactions),
+    0
+  );
+  const totalInvoiced = invoices.reduce((sum, invoice) => sum + invoice.amount, 0);
+  const outstanding = Math.max(0, totalInvoiced - paidAmount);
+  const recordedPayments = transactions.filter((t) => t.type === "PAYMENT" && t.status === "COMPLETED").length;
 
   return (
     <div className="w-full space-y-5">
-      <PageLiveRefresh
-        types={["subscription_updated", "audit_updated", "dashboard_updated"]}
-      />
+      <PageLiveRefresh types={["subscription_updated", "audit_updated", "dashboard_updated"]} />
       <PageHeader
         title="Invoices & transactions"
-        description="Subscription and billing events recorded across the platform."
+        description="Manual invoices and money movements across every tenant, with full detail pages and reconciliation actions."
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Billing events" value={logs.length} icon={ReceiptText} />
-        <StatCard label="Payment events" value={paymentEvents} icon={Wallet} />
-        <StatCard label="Subscription events" value={subscriptionEvents} icon={Activity} />
-        <StatCard label="Companies represented" value={companies} icon={Building2} />
+        <StatCard label="Invoices" value={invoices.length} icon={ReceiptText} trend={`${formatLedgerMoney(totalInvoiced)} billed`} />
+        <StatCard label="Outstanding" value={formatLedgerMoney(outstanding)} icon={CircleDollarSign} trend="Across all tenants" />
+        <StatCard label="Transactions" value={transactions.length} icon={Wallet} trend={`${recordedPayments} completed payments`} />
+        <StatCard label="Billing events" value={logs.length} icon={Activity} trend="Live audit activity" />
       </div>
 
-      <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm leading-6 text-blue-900">
-        The current schema does not include an invoice or payment ledger. These
-        rows are subscription and billing audit events only; card settlements
-        stay with the payment provider.
-      </div>
+      <BillingLedgerModule
+        companies={companies}
+        invoices={invoiceRows}
+        transactions={transactionRows}
+      />
 
-      <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-          <div>
-            <h2 className="text-[13px] font-semibold text-gray-900">
-              Billing audit trail
-            </h2>
-            <p className="mt-1 text-xs text-gray-500">
-              {logs.length
-                ? `${logs.length} records · refreshed when billing changes`
-                : "No billing events have been recorded yet."}
-            </p>
-          </div>
-          <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-semibold text-violet-700">
-            LIVE
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left">
-            <thead>
-              <tr className="border-b border-gray-100 text-[11px] uppercase tracking-wide text-gray-400">
-                <th className="px-5 py-3 font-semibold">When</th>
-                <th className="px-5 py-3 font-semibold">Actor</th>
-                <th className="px-5 py-3 font-semibold">Action</th>
-                <th className="px-5 py-3 font-semibold">Module</th>
-                <th className="px-5 py-3 font-semibold">Company</th>
-                <th className="px-5 py-3 font-semibold">Entity</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-gray-50/60">
-                  <td className="whitespace-nowrap px-5 py-3 text-[12px] text-gray-500">
-                    {formatPlatformDateTime(log.createdAt)}
-                  </td>
-                  <td className="px-5 py-3">
-                    <p className="text-[12.5px] font-medium text-gray-900">
-                      {log.actorName}
-                    </p>
-                    <p className="text-[11px] text-gray-500">
-                      {log.actorRole ?? "PLATFORM"}
-                    </p>
-                  </td>
-                  <td className="px-5 py-3">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${platformStatusClass(
-                        log.action
-                      )}`}
-                    >
-                      {platformStatusLabel(log.action)}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3 text-[12.5px] text-gray-700">
-                    {log.module}
-                  </td>
-                  <td className="px-5 py-3 text-[12.5px] text-gray-600">
-                    {log.company ? (
-                      <Link
-                        href={`/admin/companies/${log.company.id}/billing`}
-                        className="hover:text-violet-700"
-                      >
-                        {log.company.name}
-                      </Link>
-                    ) : (
-                      <span className="text-gray-400">Platform</span>
-                    )}
-                  </td>
-                  <td className="max-w-[240px] truncate px-5 py-3 text-[12px] text-gray-500">
-                    {log.entityLabel ?? "—"}
-                  </td>
-                </tr>
-              ))}
-              {logs.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-12 text-center text-sm text-gray-500"
-                  >
-                    <Clock3 className="mx-auto mb-3 h-6 w-6 text-gray-300" />
-                    No subscription or billing events are present yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <BillingAuditTrail logs={auditRows} />
     </div>
   );
 }
