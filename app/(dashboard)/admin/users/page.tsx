@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Building2, Pencil, ShieldCheck, UserRound, Users } from "lucide-react";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { fullName } from "@/lib/utils";
 import { Avatar, Badge, Card, PageHeader, StatCard } from "@/components/ui";
@@ -30,7 +31,7 @@ function asString(value: unknown): string | undefined {
 export default async function PlatformUsersPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.role !== "SUPER_ADMIN") redirect("/dashboard");
+  if (!hasPlatformPermission(session, "platform.users.view")) redirect("/dashboard");
 
   // Platform super admins and accounts detached from a deleted company are
   // intentionally excluded from the tenant user list.

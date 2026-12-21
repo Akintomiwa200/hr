@@ -3,11 +3,11 @@ import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { badRequest, forbidden, requireSession, unauthorized } from "@/lib/api-auth";
-import { hasPlatformPermission } from "@/lib/platform-control";
+import { isPlatformOwner } from "@/lib/platform-control";
 import {
   buildPlatformRoleWhere,
   getPlatformRbacSnapshot,
-  ROOT_PLATFORM_ROLE_KEY,
+  isAssignablePlatformStaffRole,
 } from "@/lib/platform-rbac";
 import { audit } from "@/lib/audit";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
@@ -17,7 +17,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function POST(request: NextRequest) {
   const session = await requireSession();
   if (!session) return unauthorized();
-  if (!hasPlatformPermission(session, "platform.staff.manage")) return forbidden();
+  if (!isPlatformOwner(session)) return forbidden();
 
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
   if (password.length < 8) {
     return badRequest("Password must be at least 8 characters long.");
   }
+  if (!roleId) return badRequest("Select a limited platform staff role.");
 
   const existing = await prisma.user.findUnique({
     where: { email },
@@ -44,21 +45,12 @@ export async function POST(request: NextRequest) {
     return badRequest("An account with this email already exists.");
   }
 
-  let targetRole = roleId
-    ? await prisma.roleDefinition.findFirst({
+  const targetRole = await prisma.roleDefinition.findFirst({
         where: { ...buildPlatformRoleWhere(), id: roleId, isActive: true },
-        select: { id: true, label: true, name: true },
-      })
-    : null;
-
-  if (roleId && !targetRole) {
-    return badRequest("Selected platform role was not found or is inactive.");
-  }
-  if (!targetRole) {
-    targetRole = await prisma.roleDefinition.findFirst({
-      where: { ...buildPlatformRoleWhere(), name: ROOT_PLATFORM_ROLE_KEY },
-      select: { id: true, label: true, name: true },
-    });
+        select: { id: true, label: true, name: true, isActive: true, permissions: true },
+      });
+  if (!targetRole || !isAssignablePlatformStaffRole(targetRole)) {
+    return badRequest("Select an active staff role without owner permissions.");
   }
 
   const passwordHash = await bcrypt.hash(password, 12);

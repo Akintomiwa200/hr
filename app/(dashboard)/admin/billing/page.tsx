@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Building2, CreditCard, Lock, Users, Wallet } from "lucide-react";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { PageHeader, StatCard } from "@/components/ui";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
@@ -32,7 +33,7 @@ function formatDate(value: Date | null) {
 export default async function PlatformBillingPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.role !== "SUPER_ADMIN") redirect("/dashboard");
+  if (!hasPlatformPermission(session, "platform.billing.view")) redirect("/dashboard");
 
   const companies = await prisma.company.findMany({
     include: { _count: { select: { users: true } } },

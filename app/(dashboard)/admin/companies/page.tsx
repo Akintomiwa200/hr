@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { CompaniesAdminModule } from "@/components/admin/companies-admin-module";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
@@ -7,7 +8,7 @@ import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
 export default async function CompaniesPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.role !== "SUPER_ADMIN") redirect("/dashboard");
+  if (!hasPlatformPermission(session, "platform.companies.view")) redirect("/dashboard");
 
   const companies = await prisma.company.findMany({
     include: { _count: { select: { users: true } } },

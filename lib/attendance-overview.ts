@@ -67,6 +67,8 @@ export type AttendanceLiveDevice = {
   name: string;
   serialNumber: string | null;
   ipAddress: string | null;
+  reportedIpAddress?: string | null;
+  reportedAddresses?: { label: string; address: string }[];
   commPort: number;
   lastSeenAt: string | null;
   isActive: boolean;
@@ -296,6 +298,8 @@ export async function getAttendanceOverview(session: SessionUser): Promise<Atten
         name: device.name,
         serialNumber: device.serialNumber,
         ipAddress: endpoint.ipAddress,
+        reportedIpAddress: endpoint.reportedIpAddress,
+        reportedAddresses: endpoint.reportedAddresses,
         commPort: endpoint.commPort ?? DEFAULT_ZK_PORT,
         lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
         isActive: device.isActive,

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/api-auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { notifyCompanyUsers } from "@/lib/notifications";
@@ -8,7 +9,7 @@ import { broadcastAppEvent } from "@/lib/realtime-broadcast";
 export async function POST(request: NextRequest) {
   const session = await requireSession();
   if (!session) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
-  if (session.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Super Admin access is required." }, { status: 403 });
+  if (!hasPlatformPermission(session, "platform.broadcasts.send")) return NextResponse.json({ error: "Platform permission required." }, { status: 403 });
   const body = await request.json().catch(() => null);
   const title = typeof body?.title === "string" ? body.title.trim() : "";
   const content = typeof body?.content === "string" ? body.content.trim() : "";

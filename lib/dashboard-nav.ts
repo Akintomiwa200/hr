@@ -949,7 +949,7 @@ export const superAdminNavSections: NavSection[] = [
     title: "SYSTEM OPERATIONS & CONFIG",
     items: [
       {
-        id: "platform-activity",
+        id: "platform-settings",
         href: "/admin/settings",
         label: "Settings",
         pageTitle: "Global core settings",

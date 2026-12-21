@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import {
   badRequest,
@@ -8,9 +9,10 @@ import {
   requireSession,
   unauthorized,
 } from "@/lib/api-auth";
-import { hasPlatformPermission } from "@/lib/platform-control";
+import { hasPlatformPermission, isPlatformOwner } from "@/lib/platform-control";
 import {
   buildPlatformRoleWhere,
+  isAssignablePlatformStaffRole,
   getPlatformRbacSnapshot,
   hasAllRootCapabilities,
   parsePlatformOverrides,
@@ -32,16 +34,11 @@ export async function PATCH(
 ) {
   const session = await requireSession();
   if (!session) return unauthorized();
-  if (
-    !hasPlatformPermission(session, "platform.rbac.manage") &&
-    !hasPlatformPermission(session, "platform.staff.manage")
-  ) {
-    return forbidden();
-  }
+  if (!isPlatformOwner(session)) return forbidden();
 
   const { id } = await params;
   const target = await prisma.user.findFirst({
-    where: { id, role: "SUPER_ADMIN" },
+    where: { id, role: "SUPER_ADMIN", companyId: null },
     select: {
       id: true,
       email: true,
@@ -59,6 +56,9 @@ export async function PATCH(
 
   const currentSnapshot = await getPlatformRbacSnapshot();
   const targetDTO = currentSnapshot.staff.find((s) => s.id === target.id);
+  if (!targetDTO || targetDTO.roleName === "super_admin" || targetDTO.isRootAccess) {
+    return badRequest("Platform owner accounts cannot be changed through staff management.");
+  }
   const activeRootAdmins = currentSnapshot.staff.filter(
     (s) => s.status === "ACTIVE" && s.isRootAccess
   );
@@ -139,6 +139,9 @@ export async function PATCH(
     if (!requestedRole.isActive) {
       return badRequest("Cannot assign an inactive platform role.");
     }
+    if (!isAssignablePlatformStaffRole(requestedRole)) {
+      return badRequest("Staff cannot be assigned owner permissions.");
+    }
     nextRoleId = requestedRole.id;
     nextRoleLabel = requestedRole.label;
     nextRolePerms =
@@ -175,6 +178,9 @@ export async function PATCH(
   }
 
   const nextEffective = resolveEffectivePlatformPermissions(nextRolePerms, nextOverrides);
+  if (nextEffective.includes("platform.staff.manage") || nextEffective.includes("platform.rbac.manage")) {
+    return badRequest("Staff cannot be granted owner permissions.");
+  }
   const stillRoot = hasAllRootCapabilities(nextEffective);
 
   if (isLastActiveRoot && !stillRoot) {
@@ -193,9 +199,29 @@ export async function PATCH(
     prefs.platformOverrides = nextOverrides;
   }
 
+  const profileData: { email?: string; passwordHash?: string } = {};
+  if (body.firstName !== undefined) {
+    if (typeof body.firstName !== "string" || !body.firstName.trim()) return badRequest("First name is required.");
+    prefs.firstName = body.firstName.trim();
+  }
+  if (body.lastName !== undefined) {
+    if (typeof body.lastName !== "string") return badRequest("Enter a valid last name.");
+    prefs.lastName = body.lastName.trim();
+  }
+  if (body.email !== undefined) {
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest("Enter a valid email address.");
+    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (existing && existing.id !== target.id) return badRequest("An account with this email already exists.");
+    profileData.email = email;
+  }
+  if (typeof body.password === "string" && body.password) {
+    if (body.password.length < 8) return badRequest("Password must be at least 8 characters long.");
+    profileData.passwordHash = await bcrypt.hash(body.password, 12);
+  }
   await prisma.user.update({
     where: { id: target.id },
-    data: { preferences: JSON.stringify(prefs) },
+    data: { ...profileData, preferences: JSON.stringify(prefs) },
   });
 
   await audit({

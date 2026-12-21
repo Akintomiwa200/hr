@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { isDemoRequestModelReady, prisma } from "@/lib/prisma";
 import { requireSession, forbidden } from "@/lib/api-auth";
-import { platformAdminName } from "@/lib/platform-control";
+import { hasPlatformPermission, platformAdminName } from "@/lib/platform-control";
 
 export async function GET() {
   const session = await requireSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.role !== "SUPER_ADMIN") return forbidden();
+  if (!hasPlatformPermission(session, "platform.demo_requests.respond")) return forbidden();
 
   if (!isDemoRequestModelReady()) {
     return NextResponse.json(

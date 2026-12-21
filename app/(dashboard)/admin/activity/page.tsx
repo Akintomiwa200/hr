@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Building2, Clock, ScrollText } from "lucide-react";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { PageHeader, StatCard } from "@/components/ui";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
@@ -17,7 +18,7 @@ function formatDateTime(value: Date) {
 export default async function PlatformActivityPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.role !== "SUPER_ADMIN") redirect("/dashboard");
+  if (!hasPlatformPermission(session, "platform.activity.view")) redirect("/dashboard");
 
   const logs = await prisma.auditLog.findMany({
     include: { company: { select: { name: true } } },

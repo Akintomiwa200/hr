@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { isDemoRequestModelReady, prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
+import { isRestrictedPlatformStaff } from "@/lib/platform-api-access";
 import {
   canApproveLeave,
   canManageEmployees,
@@ -57,6 +58,13 @@ export type NotificationFeed = {
  * Read state for derived items is merged in from `NotificationRead`.
  */
 export async function getNotificationFeed(session: SessionUser): Promise<NotificationFeed> {
+  if (isRestrictedPlatformStaff(session)) {
+    const [notifications, unreadCount] = await Promise.all([
+      getUserNotifications(session.id, FEED_LIMIT),
+      getUnreadNotificationCount(session.id),
+    ]);
+    return { items: notifications.map((item) => ({ ...notificationToNavItem(item), persistent: true })), unreadCount, pendingLeaveCount: 0, pendingResignationCount: 0 };
+  }
   const role = normalizeRole(session.role);
   const scope = getCompanyScope(session);
   const orgEmployee = employeeCompanyWhere(scope);
@@ -405,6 +413,14 @@ export async function getNotificationFeed(session: SessionUser): Promise<Notific
 }
 
 export async function getNavSummary(session: SessionUser): Promise<NavSummary> {
+  if (isRestrictedPlatformStaff(session)) {
+    const [feed, pendingDemoRequestCount] = await Promise.all([
+      getNotificationFeed(session),
+      session.platformPermissions?.includes("platform.demo_requests.respond") && isDemoRequestModelReady()
+        ? prisma.demoRequest.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
+    ]);
+    return { notificationCount: feed.unreadCount, notifications: feed.items.slice(0, 12), teamMembers: [], teamOverflowCount: 0, pendingLeaveCount: 0, pendingResignationCount: 0, pendingDemoRequestCount, inviteHref: null, canInvite: false, messagesHref: "/help/contact" };
+  }
   const role = normalizeRole(session.role);
   const scope = getCompanyScope(session);
   const orgEmployee = employeeCompanyWhere(scope);

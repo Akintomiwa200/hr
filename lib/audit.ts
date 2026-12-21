@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
+import { isLoopbackAddress } from "@/lib/ip-display";
 
 const IP_HEADERS = [
   "cf-connecting-ip",
@@ -36,12 +37,14 @@ function normalizeIp(raw: string | null | undefined): string | null {
 }
 
 function extractIpFromHeaders(headerStore: Headers): string | null {
+  let localIp: string | null = null;
   for (const name of IP_HEADERS) {
     const value = headerStore.get(name);
     if (!value) continue;
     for (const part of value.split(",")) {
       const ip = normalizeIp(part);
-      if (ip) return ip;
+      if (ip && !isLoopbackAddress(ip)) return ip;
+      if (ip) localIp ??= ip;
     }
   }
 
@@ -49,10 +52,11 @@ function extractIpFromHeaders(headerStore: Headers): string | null {
   if (forwarded) {
     const match = forwarded.match(/for=(?:"([^"]+)"|([^;,\s]+))/i);
     const ip = normalizeIp(match?.[1] ?? match?.[2]);
-    if (ip) return ip;
+    if (ip && !isLoopbackAddress(ip)) return ip;
+    if (ip) localIp ??= ip;
   }
 
-  return null;
+  return localIp;
 }
 
 /** Reads the caller's client IP from the active Next.js request headers. */

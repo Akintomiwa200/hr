@@ -21,6 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { displayConnectionIp } from "@/lib/ip-display";
 import { useAppEvents } from "@/hooks/use-app-events";
 import type { AuditSummary } from "@/lib/audit";
 
@@ -659,7 +660,7 @@ function FragmentRow({
                 <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400 mb-0.5">
                   IP address
                 </p>
-                <p className="text-gray-700 font-mono">{row.ipAddress ?? "—"}</p>
+                <p className="text-gray-700 font-mono">{displayConnectionIp(row.ipAddress)}</p>
               </div>
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400 mb-0.5">

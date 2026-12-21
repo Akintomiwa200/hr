@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession, unauthorized, forbidden, badRequest } from "@/lib/api-auth";
 import { isSuperAdmin } from "@/lib/roles";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import {
   APP_CURRENCIES,
   getCurrencyMeta,
@@ -28,7 +29,7 @@ export async function GET() {
 export async function PATCH(request: NextRequest) {
   const session = await requireSession();
   if (!session) return unauthorized();
-  if (!isSuperAdmin(session.role)) return forbidden();
+  if (!hasPlatformPermission(session, "platform.settings.manage")) return forbidden();
 
   const body = await request.json().catch(() => null);
   const currencyCode =

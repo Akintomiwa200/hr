@@ -12,9 +12,10 @@ import {
   ingestOperLog,
   pendingDeviceCommands,
   recordDeviceInfo,
+  rememberDeviceNetworkAddresses,
 } from "@/lib/zkteco/service";
 import { looksLikeAttLog } from "@/lib/zkteco/protocol";
-import { parsePeerIpv4 } from "@/lib/zkteco/device-ip";
+import { deviceNetworkAddresses } from "@/lib/zkteco/network-addresses";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -28,13 +29,7 @@ function tableFrom(request: NextRequest) {
 }
 
 function peerIpFrom(request: NextRequest) {
-  const fromQuery =
-    parsePeerIpv4(request.nextUrl.searchParams.get("IP")) ||
-    parsePeerIpv4(request.nextUrl.searchParams.get("ip"));
-  if (fromQuery) return fromQuery;
-
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return parsePeerIpv4(forwarded) || parsePeerIpv4(request.headers.get("x-real-ip"));
+  return deviceNetworkAddresses(request).peerIp;
 }
 
 async function readBody(request: NextRequest) {
@@ -86,6 +81,7 @@ export async function GET(
   const { path } = await params;
   const action = normalizeIclockPath(path ?? []);
   const sn = serialFrom(request);
+  if (sn) await rememberDeviceNetworkAddresses(sn, deviceNetworkAddresses(request)).catch(() => undefined);
   const peerIp = peerIpFrom(request);
 
   if (action === "cdata" || action === "push") {
@@ -118,6 +114,7 @@ export async function POST(
   const { path } = await params;
   const action = normalizeIclockPath(path ?? []);
   const sn = serialFrom(request);
+  if (sn) await rememberDeviceNetworkAddresses(sn, deviceNetworkAddresses(request)).catch(() => undefined);
   const peerIp = peerIpFrom(request);
 
   if (action === "cdata" || action === "push") {

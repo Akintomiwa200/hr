@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { SessionUser } from "@/lib/auth";
 import { isSuperAdmin, normalizeRole } from "@/lib/roles";
+import { isRestrictedPlatformStaff } from "@/lib/platform-api-access";
 
 export type CompanyScope = {
   companyId: string | null;
@@ -11,7 +12,7 @@ export function getCompanyScope(session: SessionUser): CompanyScope {
   const role = normalizeRole(session.role);
   return {
     companyId: session.companyId ?? null,
-    isPlatformAdmin: isSuperAdmin(role),
+    isPlatformAdmin: isSuperAdmin(role) && !isRestrictedPlatformStaff(session),
   };
 }
 

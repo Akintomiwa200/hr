@@ -14,7 +14,6 @@ import {
   WifiOff,
 } from "lucide-react";
 import { cn, formatRelativeTime } from "@/lib/utils";
-import { DEFAULT_ZK_PORT, formatDeviceEndpoint } from "@/lib/zkteco/device-ip";
 import { isDeviceLive, isDeviceOnline } from "@/lib/attendance-device-spec";
 import { useLiveClock } from "@/hooks/use-live-clock";
 
@@ -23,6 +22,8 @@ export type LiveTerminalCardData = {
   name: string;
   serialNumber: string | null;
   ipAddress?: string | null;
+  reportedIpAddress?: string | null;
+  reportedAddresses?: { label: string; address: string }[];
   commPort?: number | null;
   lastSeenAt: string | null;
   isActive: boolean;
@@ -110,9 +111,7 @@ export function LiveTerminalCard({
   const live = device.isActive && isDeviceLive(device.lastSeenAt);
   const status = statusLabel(device);
 
-  const endpoint = device.ipAddress
-    ? formatDeviceEndpoint(device.ipAddress, device.commPort ?? DEFAULT_ZK_PORT)
-    : null;
+  const hardwareIp = device.reportedIpAddress || device.reportedAddresses?.[0]?.address || device.ipAddress;
 
   const heartbeatValue = device.lastSeenAt
     ? formatRelativeTime(device.lastSeenAt)
@@ -210,7 +209,7 @@ export function LiveTerminalCard({
         </div>
 
         {/* Quick Info Grid */}
-        <div className="mt-4 grid grid-cols-3 gap-2 pt-3 border-t border-gray-100 text-xs">
+        <div className="mt-4 grid grid-cols-1 gap-2 border-t border-gray-100 pt-3 text-xs sm:grid-cols-3">
           <div className="bg-gray-50/80 rounded-xl p-2.5 border border-gray-100">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 block">
               Serial
@@ -222,10 +221,10 @@ export function LiveTerminalCard({
 
           <div className="bg-gray-50/80 rounded-xl p-2.5 border border-gray-100">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 block">
-              Device IP
+              Hardware IP
             </span>
-            <span className="font-mono font-bold text-gray-800 truncate block mt-0.5">
-              {endpoint || "Not set"}
+            <span className="mt-0.5 block break-all font-mono font-bold text-gray-800">
+              {hardwareIp || "Not reported"}
             </span>
           </div>
 

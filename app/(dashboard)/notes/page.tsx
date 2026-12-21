@@ -8,6 +8,7 @@ import { getCompanyScope, noteCompanyWhere } from "@/lib/company-scope";
 export default async function NotesPage() {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.role === "SUPER_ADMIN" && !session.platformPermissions?.includes("platform.notes.use")) redirect("/dashboard");
 
   if (!isNoteModelReady()) {
     return (

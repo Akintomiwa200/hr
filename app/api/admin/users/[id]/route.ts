@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Role } from "@prisma/client";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
 import { ORG_ROLES } from "@/lib/roles";
@@ -36,7 +37,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
-  if (!session || session.role !== "SUPER_ADMIN") {
+  if (!session || !hasPlatformPermission(session, "platform.users.manage")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
@@ -211,7 +212,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
-  if (!session || session.role !== "SUPER_ADMIN") {
+  if (!session || !hasPlatformPermission(session, "platform.users.manage")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 

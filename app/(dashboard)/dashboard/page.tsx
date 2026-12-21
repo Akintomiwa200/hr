@@ -11,6 +11,8 @@ import {
 import { getUpcomingCalendarEvents } from "@/lib/calendar-summary";
 import { parseDashboardRangeKey } from "@/lib/dashboard-date-range";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
+import { isRestrictedPlatformStaff } from "@/lib/platform-api-access";
+import { RestrictedPlatformDashboard } from "@/components/admin/restricted-platform-dashboard";
 import {
   HrDashboard,
   CompanyAdminDashboard,
@@ -41,6 +43,9 @@ export default async function DashboardPage({
   };
 
   if (session.role === "SUPER_ADMIN") {
+    if (isRestrictedPlatformStaff(session)) {
+      return <RestrictedPlatformDashboard name={userName} roleLabel={session.platformRoleLabel ?? "Platform staff"} permissions={session.platformPermissions ?? []} />;
+    }
     const data = await getSuperAdminDashboardData();
     return <><PageLiveRefresh types={["dashboard_updated", "subscription_updated", "audit_updated", "support_updated"]} /><SuperAdminDashboard data={data} userName={userName} /></>;
   }

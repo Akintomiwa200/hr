@@ -15,6 +15,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { displayConnectionIp } from "@/lib/ip-display";
+import { localServerAddressesForConnection } from "@/lib/local-network-addresses";
 import { PageHeader, StatCard } from "@/components/ui";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
 import { AuditDetailActions } from "@/components/admin/audit-detail-actions";
@@ -127,7 +129,7 @@ export default async function BillingAuditDetailPage({
     { label: "Actor role", value: log.actorRole ?? "PLATFORM" },
     { label: "Actor user ID", value: log.actorUserId ?? "—" },
     { label: "Company", value: log.company?.name ?? "Platform" },
-    { label: "IP address", value: log.ipAddress ?? "—" },
+    { label: "IP address", value: displayConnectionIp(log.ipAddress) },
     {
       label: "Platform context",
       value: meta.platformAdminContext ? "Yes" : "No",
@@ -183,7 +185,7 @@ export default async function BillingAuditDetailPage({
           label="Recorded"
           value={formatPlatformDateTime(log.createdAt)}
           icon={Clock3}
-          trend={log.ipAddress ?? "No IP recorded"}
+          trend={displayConnectionIp(log.ipAddress, "No IP recorded")}
         />
       </div>
 
@@ -387,8 +389,13 @@ export default async function BillingAuditDetailPage({
               <h2 className="text-[13px] font-semibold text-gray-900">Source</h2>
             </div>
             <p className="mt-3 font-mono text-[11.5px] break-words text-gray-700">
-              {log.ipAddress ?? "No IP address recorded"}
+              {displayConnectionIp(log.ipAddress, "No IP address recorded")}
             </p>
+            {localServerAddressesForConnection(log.ipAddress).map(({ name, address }) => (
+              <p key={`${name}-${address}`} className="mt-2 text-[11.5px] text-gray-600">
+                Current server network address ({name}) · <span className="font-mono">{address}</span>
+              </p>
+            ))}
             <p className="mt-2 text-[11.5px] text-gray-500">
               Recorded {formatPlatformDateTime(log.createdAt)}. This page refreshes automatically when new ledger events arrive.
             </p>

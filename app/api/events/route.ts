@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth";
 import { eventBus, type RealtimeEvent } from "@/lib/events";
+import { isRestrictedPlatformStaff } from "@/lib/platform-api-access";
 
 export async function GET() {
   const session = await getSession();
@@ -17,6 +18,11 @@ export async function GET() {
 
       const send = (event: RealtimeEvent) => {
         if (closed) return;
+
+        // Restricted staff receive a refresh signal without tenant event payloads.
+        if (isRestrictedPlatformStaff(session)) {
+          event = { type: "dashboard_updated", data: event.data?.connected ? { connected: true } : undefined, timestamp: event.timestamp };
+        }
 
         // Targeted events (chat) carry a recipient list. Never deliver them to
         // another user's stream, and never expose the audience to the browser.

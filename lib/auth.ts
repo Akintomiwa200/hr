@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
@@ -14,6 +14,7 @@ import {
   withAlwaysAllowedPermissions,
 } from "@/lib/permissions";
 import { resolveSessionPlatformAccess } from "@/lib/platform-rbac";
+import { canUsePlatformApi, isRestrictedPlatformStaff } from "@/lib/platform-api-access";
 
 export interface SessionUser {
   id: string;
@@ -216,7 +217,7 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
     let platformPermissions: string[] | undefined;
 
     if (effectiveRole === Role.SUPER_ADMIN) {
-      const access = await resolveSessionPlatformAccess(dbUser.preferences).catch(() => null);
+      const access = await resolveSessionPlatformAccess(dbUser.preferences);
       if (access) {
         platformRoleId = access.platformRoleId;
         platformRoleKey = access.platformRoleKey;
@@ -228,7 +229,7 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
       }
     }
 
-    return {
+    const session: SessionUser = {
       id: dbUser.id,
       email: dbUser.email,
       role: effectiveRole,
@@ -246,6 +247,11 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
       lastName: dbUser.employee?.lastName || userPrefs.lastName || defaultLast,
       avatar: userPrefs.avatar,
     };
+    if (isRestrictedPlatformStaff(session)) {
+      const path = (await headers()).get("x-pathname") ?? "";
+      if (!canUsePlatformApi(path, session.platformPermissions)) return null;
+    }
+    return session;
   } catch {
     return null;
   }

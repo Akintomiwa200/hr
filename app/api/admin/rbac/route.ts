@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { badRequest, forbidden, requireSession, unauthorized } from "@/lib/api-auth";
-import { hasPlatformPermission } from "@/lib/platform-control";
+import { hasPlatformPermission, isPlatformOwner } from "@/lib/platform-control";
 import {
   buildPlatformRoleWhere,
   getPlatformRbacSnapshot,
@@ -25,7 +25,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await requireSession();
   if (!session) return unauthorized();
-  if (!hasPlatformPermission(session, "platform.rbac.manage")) return forbidden();
+  if (!isPlatformOwner(session)) return forbidden();
 
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {

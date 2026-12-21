@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import {
   changeCompanyPlan,
   getCompanySubscription,
@@ -16,7 +17,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
-  if (!session || session.role !== "SUPER_ADMIN") {
+  if (!session || !hasPlatformPermission(session, "platform.companies.manage")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
@@ -90,7 +91,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
-  if (!session || session.role !== "SUPER_ADMIN") {
+  if (!session || !hasPlatformPermission(session, "platform.companies.manage")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 

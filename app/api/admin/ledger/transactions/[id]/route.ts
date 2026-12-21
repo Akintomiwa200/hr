@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
@@ -14,7 +15,7 @@ type Context = { params: Promise<{ id: string }> };
 
 async function guard() {
   const session = await getSession();
-  if (!session || session.role !== "SUPER_ADMIN") return null;
+  if (!session || !hasPlatformPermission(session, "platform.billing.manage")) return null;
   return session;
 }
 

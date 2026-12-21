@@ -8,7 +8,7 @@ import {
   requireSession,
   unauthorized,
 } from "@/lib/api-auth";
-import { hasPlatformPermission } from "@/lib/platform-control";
+import { isPlatformOwner } from "@/lib/platform-control";
 import {
   buildPlatformRoleWhere,
   getPlatformRbacSnapshot,
@@ -27,7 +27,7 @@ export async function PATCH(
 ) {
   const session = await requireSession();
   if (!session) return unauthorized();
-  if (!hasPlatformPermission(session, "platform.rbac.manage")) return forbidden();
+  if (!isPlatformOwner(session)) return forbidden();
 
   const { id } = await params;
   const role = await prisma.roleDefinition.findFirst({
@@ -131,7 +131,7 @@ export async function DELETE(
 ) {
   const session = await requireSession();
   if (!session) return unauthorized();
-  if (!hasPlatformPermission(session, "platform.rbac.manage")) return forbidden();
+  if (!isPlatformOwner(session)) return forbidden();
 
   const { id } = await params;
   const role = await prisma.roleDefinition.findFirst({

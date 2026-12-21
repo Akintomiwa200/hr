@@ -48,6 +48,9 @@ type DeviceRow = {
   branchId: string | null;
   branch: { id: string; name: string; location: string; timezone: string } | null;
   ipAddress?: string | null;
+  reportedIpAddress?: string | null;
+  peerIpAddress?: string | null;
+  reportedAddresses?: { label: string; address: string }[];
   commPort?: number | null;
   lastPunchAt?: string | null;
   lastPunchPin?: string | null;
@@ -79,6 +82,10 @@ type DeviceStatusRow = {
   isActive: boolean;
   lastPunchAt: string | null;
   lastPunchPin: string | null;
+  ipAddress?: string | null;
+  reportedIpAddress?: string | null;
+  peerIpAddress?: string | null;
+  reportedAddresses?: { label: string; address: string }[];
 };
 
 function mergeDeviceStatus(devices: DeviceRow[], statusRows: DeviceStatusRow[]) {
@@ -93,6 +100,10 @@ function mergeDeviceStatus(devices: DeviceRow[], statusRows: DeviceStatusRow[]) 
       isActive: row.isActive,
       lastPunchAt: row.lastPunchAt,
       lastPunchPin: row.lastPunchPin,
+      ipAddress: row.ipAddress ?? null,
+      reportedIpAddress: row.reportedIpAddress ?? null,
+      peerIpAddress: row.peerIpAddress ?? null,
+      reportedAddresses: row.reportedAddresses ?? [],
     };
   });
 }
@@ -186,6 +197,10 @@ export function DeviceIntegrationHub() {
           isActive: row.isActive,
           lastPunchAt: row.lastPunchAt ?? undefined,
           lastPunchPin: row.lastPunchPin ?? undefined,
+          ipAddress: row.ipAddress ?? null,
+          reportedIpAddress: row.reportedIpAddress ?? null,
+          peerIpAddress: row.peerIpAddress ?? null,
+          reportedAddresses: row.reportedAddresses ?? [],
         };
       });
     } catch (err) {
@@ -461,6 +476,8 @@ export function DeviceIntegrationHub() {
           name: live.name,
           serialNumber: live.serialNumber,
           ipAddress: live.ipAddress,
+          reportedIpAddress: live.reportedIpAddress,
+          reportedAddresses: live.reportedAddresses,
           commPort: live.commPort,
           lastSeenAt: live.lastSeenAt,
           isActive: live.isActive,
@@ -954,6 +971,17 @@ export function DeviceIntegrationHub() {
 
           {/* Form Fields Section */}
           <div className="space-y-3.5">
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+              <h4 className="text-sm font-semibold text-gray-900">Network addresses</h4>
+              <p className="mt-1 text-xs text-gray-500">Addresses saved for this terminal and observed from its connections.</p>
+              <dl className="mt-3 space-y-2 text-xs">
+                <div className="flex flex-wrap justify-between gap-2"><dt className="text-gray-600">Saved hardware endpoint</dt><dd className="font-mono font-semibold text-gray-900">{connectDevice?.ipAddress || "Not set"}{connectDevice?.ipAddress ? `:${connectDevice.commPort ?? DEFAULT_ZK_PORT}` : ""}</dd></div>
+                <div className="flex flex-wrap justify-between gap-2"><dt className="text-gray-600">Device reported IP</dt><dd className="font-mono font-semibold text-gray-900">{connectDevice?.reportedIpAddress || "Not reported"}</dd></div>
+                {connectDevice?.reportedAddresses?.map((entry) => <div key={`${entry.label}-${entry.address}`} className="flex flex-wrap justify-between gap-2"><dt className="text-gray-600">Device registry · {entry.label}</dt><dd className="font-mono font-semibold text-gray-900">{entry.address}</dd></div>)}
+                <div className="flex flex-wrap justify-between gap-2"><dt className="text-gray-600">Observed connection IP</dt><dd className="font-mono font-semibold text-gray-900">{connectDevice?.peerIpAddress || "Not observed"}</dd></div>
+              </dl>
+              <p className="mt-3 text-[11px] leading-4 text-gray-500">The connection IP may belong to a router or proxy. Use the hardware address for direct connections.</p>
+            </div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400">
               Terminal Settings
             </h4>

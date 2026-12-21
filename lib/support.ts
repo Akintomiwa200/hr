@@ -46,7 +46,7 @@ export type SupportScope = {
 
 export function getSupportScope(session: SessionUser): SupportScope {
   const role = normalizeRole(session.role);
-  return { isAgent: role === "SUPER_ADMIN", companyId: session.companyId ?? null };
+  return { isAgent: role === "SUPER_ADMIN" && Boolean(session.platformPermissions?.includes("platform.support.manage")), companyId: session.companyId ?? null };
 }
 
 export function canAccessTicket(session: SessionUser, ticket: { companyId: string }) {

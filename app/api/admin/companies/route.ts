@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { Role } from "@prisma/client";
 import { audit } from "@/lib/audit";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
 import { requestPasswordReset } from "@/lib/password-reset";
@@ -20,7 +21,7 @@ function slugify(value: string) {
 
 export async function POST(request: NextRequest) {
   const session = await getSession();
-  if (!session || session.role !== Role.SUPER_ADMIN || session.platformContext) {
+  if (!session || !hasPlatformPermission(session, "platform.companies.manage") || session.platformContext) {
     return NextResponse.json({ error: "Platform administrator access required." }, { status: 403 });
   }
 

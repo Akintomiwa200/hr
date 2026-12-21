@@ -21,8 +21,7 @@ import {
 } from "@/lib/zkteco/protocol";
 import { calendarDateInZone, parseDeviceLocalTime, wallClockInZone } from "@/lib/zkteco/timezone";
 import { DEFAULT_BRANCH_TIMEZONE } from "@/lib/zkteco/timezones";
-import { rememberDevicePeerIp } from "@/lib/zkteco/device-endpoint-store";
-import { parsePeerIpv4 } from "@/lib/zkteco/device-ip";
+import { rememberDevicePeerIp, rememberDeviceReportedIp } from "@/lib/zkteco/device-endpoint-store";
 import {
   buildEmployeePinIndex,
   lookupEmployeeFromPinIndex,
@@ -113,12 +112,14 @@ async function loadDeviceBySn(serialNumber: string): Promise<ZkDeviceContext | n
   return ctx;
 }
 
-export async function rememberDeviceSeenIp(serialNumber: string, peerIp?: string | null) {
-  const ip = parsePeerIpv4(peerIp);
-  if (!ip) return;
+export async function rememberDeviceNetworkAddresses(serialNumber: string, addresses: { reportedIp: string | null; peerIp: string | null }) {
+  if (!addresses.reportedIp && !addresses.peerIp) return;
   const device = await loadDeviceBySn(serialNumber);
   if (!device?.isActive) return;
-  await rememberDevicePeerIp(device.id, ip);
+  await Promise.all([
+    addresses.reportedIp ? rememberDeviceReportedIp(device.id, addresses.reportedIp) : Promise.resolve(),
+    addresses.peerIp ? rememberDevicePeerIp(device.id, addresses.peerIp) : Promise.resolve(),
+  ]);
 }
 
 async function loadDeviceById(id: string): Promise<ZkDeviceContext | null> {
@@ -227,7 +228,7 @@ export async function touchDeviceById(deviceId: string) {
   await touchDevice(device);
 }
 
-export async function heartbeatBySerial(serialNumber: string, peerIp?: string | null) {
+export async function heartbeatBySerial(serialNumber: string, _peerIp?: string | null) {
   const sn = normalizeSerial(serialNumber);
   if (!sn) return;
   let device = await loadDeviceBySn(sn);
@@ -235,12 +236,6 @@ export async function heartbeatBySerial(serialNumber: string, peerIp?: string | 
     device = await ensureDeviceAutoRegistered(sn);
   }
   if (!device?.isActive) return;
-  if (peerIp) {
-    const ip = parsePeerIpv4(peerIp);
-    if (ip) {
-      await rememberDevicePeerIp(device.id, ip).catch(() => undefined);
-    }
-  }
   const attStamp = sanitizeZkStamp(device.attStamp);
   const opStamp = sanitizeZkStamp(device.opStamp);
   if (attStamp !== (device.attStamp || "0") || opStamp !== (device.opStamp || "0")) {
@@ -579,12 +574,6 @@ export async function ingestAttLog(
 
   await touchDevice(device);
 
-  if (peerIp) {
-    const ip = parsePeerIpv4(peerIp);
-    if (ip) {
-      await rememberDevicePeerIp(device.id, ip).catch(() => undefined);
-    }
-  }
 
   let processed = 0;
   for (const row of rows) {

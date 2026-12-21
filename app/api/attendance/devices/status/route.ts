@@ -4,6 +4,7 @@ import { DEVICE_ADMIN_ROLES } from "@/lib/roles";
 import { prisma, isBranchModelsReady, withPrismaRetry } from "@/lib/prisma";
 import { getCompanyScope, deviceCompanyWhere } from "@/lib/company-scope";
 import { latestPunchBySerial } from "@/lib/zkteco/recent-punches";
+import { loadDeviceEndpoints } from "@/lib/zkteco/device-endpoint-store";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -34,6 +35,7 @@ export async function GET() {
 
       const serials = rows.map((d) => d.serialNumber).filter((sn): sn is string => Boolean(sn));
       const punches = await latestPunchBySerial(serials).catch(() => new Map());
+      const endpoints = await loadDeviceEndpoints(rows.map((row) => row.id));
 
       const devices = rows.map((d) => {
         const sn = d.serialNumber?.trim().toUpperCase() ?? "";
@@ -44,6 +46,10 @@ export async function GET() {
           serialNumber: d.serialNumber,
           lastSeenAt: d.lastSeenAt?.toISOString() ?? null,
           isActive: d.isActive,
+          ipAddress: endpoints.get(d.id)?.ipAddress ?? null,
+          reportedIpAddress: endpoints.get(d.id)?.reportedIpAddress ?? null,
+          peerIpAddress: endpoints.get(d.id)?.peerIpAddress ?? null,
+          reportedAddresses: endpoints.get(d.id)?.reportedAddresses ?? [],
           lastPunchAt: punch?.punchedAt.toISOString() ?? null,
           lastPunchPin: punch?.pin ?? null,
         };

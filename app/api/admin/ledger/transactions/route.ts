@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { broadcastAppEvent } from "@/lib/realtime-broadcast";
@@ -13,7 +14,7 @@ import {
 
 export async function POST(request: NextRequest) {
   const session = await getSession();
-  if (!session || session.role !== "SUPER_ADMIN") {
+  if (!session || !hasPlatformPermission(session, "platform.billing.manage")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 

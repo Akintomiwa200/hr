@@ -60,6 +60,19 @@ export function parsePeerIpv4(raw: unknown): string | null {
   return "error" in parsed ? null : parsed.ip;
 }
 
+/** Extract only address fields from the terminal's registry response. */
+export function deviceInfoAddresses(body: string | null | undefined) {
+  const addresses: { label: string; address: string }[] = [];
+  for (const field of (body ?? "").split(/[\r\n,~]/)) {
+    const match = field.trim().match(/^(IP|IPADDR|IPADDRESS|IP_ADDRESS|ETHERNETIP|WIFIIP|LANIP|TCPIP)\s*=\s*(.+)$/i);
+    const address = match && parsePeerIpv4(match[2]);
+    if (match && address && !addresses.some((entry) => entry.label === match[1].toUpperCase() && entry.address === address)) {
+      addresses.push({ label: match[1].toUpperCase(), address });
+    }
+  }
+  return addresses;
+}
+
 export function parseIpAddress(raw: string): { ip: string } | { error: string } {
   let host = raw.trim();
   if (!host) return { error: "Enter the device IP, e.g. 102.88.54.109" };

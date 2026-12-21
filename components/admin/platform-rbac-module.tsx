@@ -206,8 +206,8 @@ export function PlatformRbacModule({
   const [staffEmail, setStaffEmail] = useState("");
   const [staffPassword, setStaffPassword] = useState("");
   const [staffRoleId, setStaffRoleId] = useState(
-    initialSnapshot.roles.find((r) => r.name === "platform_ops")?.id ??
-      initialSnapshot.roles[0]?.id ??
+    initialSnapshot.roles.find((r) => r.name === "support_lead" && r.isActive)?.id ??
+      initialSnapshot.roles.find((r) => r.isActive && r.name !== "super_admin" && !r.permissions.includes("platform.staff.manage") && !r.permissions.includes("platform.rbac.manage"))?.id ??
       ""
   );
   const [provisioningStaff, setProvisioningStaff] = useState(false);
@@ -1250,14 +1250,14 @@ export function PlatformRbacModule({
                         </div>
                       </td>
                       <td className="px-5 py-3.5">
-                        {canManageRbac ? (
+                        {canManageRbac && !member.isRootAccess ? (
                           <select
                             value={member.roleId ?? ""}
                             disabled={busy}
                             onChange={(e) => void updateStaffRole(member, e.target.value)}
                             className="rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-[12px] font-semibold text-gray-800 outline-none focus:border-[#7C3AED] disabled:opacity-50"
                           >
-                            {snapshot.roles.map((role) => (
+                            {snapshot.roles.filter((role) => role.name !== "super_admin" && !role.permissions.includes("platform.staff.manage") && !role.permissions.includes("platform.rbac.manage")).map((role) => (
                               <option
                                 key={role.id}
                                 value={role.id}
@@ -1330,7 +1330,7 @@ export function PlatformRbacModule({
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center justify-end gap-2">
-                          {canManageRbac && (
+                          {canManageRbac && !member.isRootAccess && (
                             <button
                               type="button"
                               onClick={() => openOverrides(member)}
@@ -1340,7 +1340,7 @@ export function PlatformRbacModule({
                               Overrides
                             </button>
                           )}
-                          {canManageStaff && !isSelf && member.status === "ACTIVE" && (
+                          {canManageStaff && !member.isRootAccess && !isSelf && member.status === "ACTIVE" && (
                             <button
                               type="button"
                               onClick={() => void runStaffLifecycle(member, "deactivate")}
@@ -1350,7 +1350,7 @@ export function PlatformRbacModule({
                               Disable
                             </button>
                           )}
-                          {canManageStaff && !isSelf && member.status === "INACTIVE" && (
+                          {canManageStaff && !member.isRootAccess && !isSelf && member.status === "INACTIVE" && (
                             <button
                               type="button"
                               onClick={() => void runStaffLifecycle(member, "activate")}
@@ -1360,7 +1360,7 @@ export function PlatformRbacModule({
                               Enable
                             </button>
                           )}
-                          {canManageStaff && !isSelf && member.status === "ARCHIVED" && (
+                          {canManageStaff && !member.isRootAccess && !isSelf && member.status === "ARCHIVED" && (
                             <button
                               type="button"
                               onClick={() => void runStaffLifecycle(member, "restore")}
@@ -1853,7 +1853,7 @@ export function PlatformRbacModule({
                   className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[13px] outline-none focus:border-[#7C3AED]"
                 >
                   {snapshot.roles
-                    .filter((r) => r.isActive)
+                    .filter((r) => r.isActive && r.name !== "super_admin" && !r.permissions.includes("platform.staff.manage") && !r.permissions.includes("platform.rbac.manage"))
                     .map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.label} ({r.permissions.length} permissions)

@@ -12,6 +12,8 @@ import { prisma } from "@/lib/prisma";
 import { getNavSummary } from "@/lib/nav-summary";
 import { getAppCurrencyCode } from "@/lib/currency-server";
 import { isBonusModuleEnabled } from "@/lib/bonuses/settings";
+import { hasPlatformPermission } from "@/lib/platform-control";
+import { platformPagePermission } from "@/lib/platform-page-access";
 
 export default async function DashboardLayout({
   children,
@@ -22,6 +24,8 @@ export default async function DashboardLayout({
   if (!session) redirect("/login");
 
   const pathname = (await headers()).get("x-pathname") ?? "";
+  const platformPermission = platformPagePermission(pathname);
+  if (session.role === "SUPER_ADMIN" && platformPermission && !hasPlatformPermission(session, platformPermission)) redirect("/dashboard");
   const deniedRedirect = pathname
     ? getNavAccessRedirect(session, pathname)
     : null;

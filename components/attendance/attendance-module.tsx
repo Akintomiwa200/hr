@@ -672,6 +672,8 @@ export function AttendanceModule({
                     name: device.name,
                     serialNumber: device.serialNumber,
                     ipAddress: device.ipAddress,
+                    reportedIpAddress: device.reportedIpAddress,
+                    reportedAddresses: device.reportedAddresses,
                     commPort: device.commPort,
                     lastSeenAt: device.lastSeenAt,
                     isActive: device.isActive,

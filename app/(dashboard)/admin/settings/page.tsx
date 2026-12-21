@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, CreditCard, XCircle } from "lucide-react";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { isSuperAdmin } from "@/lib/roles";
 import { getAppCurrencyCode } from "@/lib/currency-server";
 import { APP_CURRENCIES } from "@/lib/currency";
@@ -21,7 +22,7 @@ import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
 export default async function PlatformSettingsPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (!isSuperAdmin(session.role)) redirect("/settings");
+  if (!isSuperAdmin(session.role) || !hasPlatformPermission(session, "platform.settings.manage")) redirect("/dashboard");
 
   const currencyCode = await getAppCurrencyCode();
   const gatewayReady = selarConfigured();

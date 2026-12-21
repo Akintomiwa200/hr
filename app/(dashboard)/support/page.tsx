@@ -12,6 +12,7 @@ import { SupportModule } from "@/components/support/support-module";
 export default async function SupportPage() {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.role === "SUPER_ADMIN" && !session.platformPermissions?.includes("platform.support.manage")) redirect("/dashboard");
   if (!isSupportParticipant(session.role)) redirect("/dashboard");
 
   if (!isSupportModelReady()) {

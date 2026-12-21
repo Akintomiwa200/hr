@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Activity, Building2, ChevronRight, Clock3, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { displayConnectionIp } from "@/lib/ip-display";
 import { PageHeader, StatCard } from "@/components/ui";
 import { PageLiveRefresh } from "@/components/dashboard/page-live-refresh";
 import { ClickableAuditRow } from "@/components/admin/clickable-audit-row";
@@ -137,7 +138,7 @@ export default async function PlatformAuditTrailPage() {
                       log.ipAddress ? "text-gray-600" : "text-gray-400"
                     }`}
                   >
-                    {log.ipAddress ?? "—"}
+                    {displayConnectionIp(log.ipAddress)}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Link

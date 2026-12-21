@@ -1,5 +1,5 @@
-import { AppLoading } from "@/components/ui/app-loading";
+import { DashboardSkeleton } from "@/components/ui/dashboard-skeleton";
 
 export default function RootLoading() {
-  return <AppLoading fullScreen label="Loading" />;
+  return <DashboardSkeleton fullScreen />;
 }

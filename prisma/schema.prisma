@@ -690,6 +690,8 @@ model AttendanceDevice {
   opStamp      String?
   deviceInfo   String?
   ipAddress    String?
+  reportedIpAddress String?
+  peerIpAddress String?
   commPort     Int                       @default(4370)
   records      Attendance[]
   branch       Branch?                   @relation(fields: [branchId], references: [id])

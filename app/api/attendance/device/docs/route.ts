@@ -32,6 +32,9 @@ function serializeDevice(d: {
   branchId?: string | null;
   branch?: { id: string; name: string; location: string; timezone: string } | null;
   ipAddress?: string | null;
+  reportedIpAddress?: string | null;
+  peerIpAddress?: string | null;
+  reportedAddresses?: { label: string; address: string }[];
   commPort?: number | null;
   lastPunchAt?: string | null;
   lastPunchPin?: string | null;
@@ -46,6 +49,9 @@ function serializeDevice(d: {
     firmware: d.firmware ?? null,
     timezone: d.timezone ?? null,
     ipAddress: d.ipAddress ?? null,
+    reportedIpAddress: d.reportedIpAddress ?? null,
+    peerIpAddress: d.peerIpAddress ?? null,
+    reportedAddresses: d.reportedAddresses ?? [],
     commPort: d.commPort ?? 4370,
     isActive: d.isActive,
     lastSeenAt: d.lastSeenAt?.toISOString() ?? null,

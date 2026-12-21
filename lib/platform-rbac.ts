@@ -226,7 +226,7 @@ export const PLATFORM_PERMISSION_GROUPS: PlatformPermissionGroup[] = [
         label: "Manage global core settings",
         description: "Configure platform currency, defaults, and system-wide preferences.",
         groupId: "operations",
-        navId: "platform-activity",
+        navId: "platform-settings",
         risk: "critical",
       },
       {
@@ -374,6 +374,18 @@ export const LOCKED_ROOT_PERMISSION_IDS: string[] = ALL_PLATFORM_PERMISSIONS.fil
 
 export const PLATFORM_CORE_PERMISSION_ID = "platform.overview.view";
 export const ROOT_PLATFORM_ROLE_KEY = "super_admin";
+
+/** Staff accounts may use operational roles, while ownership stays separate. */
+export function isAssignablePlatformStaffRole(role: {
+  name: string;
+  isActive: boolean;
+  permissions: string | null;
+}) {
+  const permissions = parseStoredPermissions(role.permissions);
+  return role.isActive && role.name !== ROOT_PLATFORM_ROLE_KEY && Array.isArray(permissions) &&
+    !permissions.includes("platform.staff.manage") && !permissions.includes("platform.rbac.manage") &&
+    !hasAllRootCapabilities(permissions);
+}
 
 export interface PlatformRoleSeed {
   name: string;
@@ -718,11 +730,10 @@ export async function resolveSessionPlatformAccess(preferencesRaw: string | null
 
   const basePermissions =
     roleRow && roleRow.isActive
-      ? parseStoredPermissions(roleRow.permissions) ??
-        (roleRow.name === ROOT_PLATFORM_ROLE_KEY
-          ? ALL_PLATFORM_PERMISSION_IDS
-          : [PLATFORM_CORE_PERMISSION_ID])
-      : roleRow && !roleRow.isActive
+      ? roleRow.name === ROOT_PLATFORM_ROLE_KEY
+        ? Array.from(new Set([...LOCKED_ROOT_PERMISSION_IDS, ...(parseStoredPermissions(roleRow.permissions) ?? ALL_PLATFORM_PERMISSION_IDS)]))
+        : parseStoredPermissions(roleRow.permissions) ?? [PLATFORM_CORE_PERMISSION_ID]
+      : roleId
         ? [PLATFORM_CORE_PERMISSION_ID]
         : ALL_PLATFORM_PERMISSION_IDS;
 
@@ -733,8 +744,8 @@ export async function resolveSessionPlatformAccess(preferencesRaw: string | null
 
   return {
     platformRoleId: roleRow?.id ?? null,
-    platformRoleKey: roleRow?.name ?? ROOT_PLATFORM_ROLE_KEY,
-    platformRoleLabel: roleRow?.label ?? "Super Admin",
+    platformRoleKey: roleRow?.name ?? (roleId ? "unassigned" : ROOT_PLATFORM_ROLE_KEY),
+    platformRoleLabel: roleRow?.label ?? (roleId ? "Unassigned" : "Super Admin"),
     platformPermissions: effective,
     isRestricted: !isFullSet,
     navPermissions: isFullSet ? undefined : mapPlatformPermissionsToNavIds(effective),
@@ -745,7 +756,7 @@ export async function getPlatformRbacSnapshot(): Promise<PlatformRbacSnapshot> {
   const roleRows = await listPlatformRoleRows();
   const [staffRows, auditRows] = await Promise.all([
     prisma.user.findMany({
-      where: { role: "SUPER_ADMIN" },
+      where: { role: "SUPER_ADMIN", companyId: null },
       select: {
         id: true,
         email: true,
@@ -783,10 +794,9 @@ export async function getPlatformRbacSnapshot(): Promise<PlatformRbacSnapshot> {
 
   const staff: PlatformStaffMemberDTO[] = staffRows.map((member) => {
     const prefs = parseUserPreferences(member.preferences);
-    const assignedRoleId =
-      typeof prefs.platformRoleId === "string" && roleById.has(prefs.platformRoleId)
-        ? prefs.platformRoleId
-        : rootRole?.id ?? null;
+    const assignedRoleId = typeof prefs.platformRoleId === "string" && prefs.platformRoleId
+      ? roleById.has(prefs.platformRoleId) ? prefs.platformRoleId : null
+      : rootRole?.id ?? null;
 
     if (assignedRoleId) {
       memberCounts.set(assignedRoleId, (memberCounts.get(assignedRoleId) ?? 0) + 1);
@@ -796,9 +806,13 @@ export async function getPlatformRbacSnapshot(): Promise<PlatformRbacSnapshot> {
     const overrides = parsePlatformOverrides(prefs);
     const rolePerms = assignedRole
       ? assignedRole.isActive
-        ? parseStoredPermissions(assignedRole.permissions) ?? ALL_PLATFORM_PERMISSION_IDS
+        ? assignedRole.name === ROOT_PLATFORM_ROLE_KEY
+          ? Array.from(new Set([...LOCKED_ROOT_PERMISSION_IDS, ...(parseStoredPermissions(assignedRole.permissions) ?? ALL_PLATFORM_PERMISSION_IDS)]))
+          : parseStoredPermissions(assignedRole.permissions) ?? [PLATFORM_CORE_PERMISSION_ID]
         : [PLATFORM_CORE_PERMISSION_ID]
-      : ALL_PLATFORM_PERMISSION_IDS;
+      : typeof prefs.platformRoleId === "string" && prefs.platformRoleId
+        ? [PLATFORM_CORE_PERMISSION_ID]
+        : ALL_PLATFORM_PERMISSION_IDS;
 
     const effectivePermissions = resolveEffectivePlatformPermissions(rolePerms, overrides);
     const status: PlatformStaffMemberDTO["status"] = member.archivedAt
@@ -814,8 +828,8 @@ export async function getPlatformRbacSnapshot(): Promise<PlatformRbacSnapshot> {
       avatar: typeof prefs.avatar === "string" ? prefs.avatar : null,
       status,
       roleId: assignedRole?.id ?? null,
-      roleName: assignedRole?.name ?? ROOT_PLATFORM_ROLE_KEY,
-      roleLabel: assignedRole?.label ?? "Super Admin",
+      roleName: assignedRole?.name ?? "unassigned",
+      roleLabel: assignedRole?.label ?? "Unassigned",
       isRootAccess: hasAllRootCapabilities(effectivePermissions),
       overrides,
       effectivePermissions,

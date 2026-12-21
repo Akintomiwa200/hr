@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDemoRequestModelReady, prisma } from "@/lib/prisma";
 import { forbidden, notFound, requireSession, unauthorized } from "@/lib/api-auth";
-import { platformAdminName } from "@/lib/platform-control";
+import { hasPlatformPermission, platformAdminName } from "@/lib/platform-control";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -9,7 +9,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, { params }: Params) {
   const session = await requireSession();
   if (!session) return unauthorized();
-  if (session.role !== "SUPER_ADMIN") return forbidden();
+  if (!hasPlatformPermission(session, "platform.demo_requests.respond")) return forbidden();
 
   if (!isDemoRequestModelReady()) {
     return NextResponse.json(

@@ -11,6 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { getSession } from "@/lib/auth";
+import { hasPlatformPermission } from "@/lib/platform-control";
 import { prisma } from "@/lib/prisma";
 import { fullName, formatDate } from "@/lib/utils";
 import { roleLabel } from "@/lib/roles";
@@ -66,7 +67,7 @@ export default async function PlatformUserProfilePage({
 }) {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.role !== "SUPER_ADMIN") redirect("/dashboard");
+  if (!hasPlatformPermission(session, "platform.users.view")) redirect("/dashboard");
 
   const { id } = await params;
 

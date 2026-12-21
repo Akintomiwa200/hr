@@ -5,12 +5,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { notify, readApiError } from "@/lib/toast";
 import { PasswordInput } from "@/components/ui/password-input";
+import { DashboardSkeleton } from "@/components/ui/dashboard-skeleton";
 
 export function LoginForm({ initialEmail = "" }: { initialEmail?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -29,7 +31,8 @@ export function LoginForm({ initialEmail = "" }: { initialEmail?: string }) {
       }
 
       notify.success("Welcome back!");
-      router.push("/dashboard");
+      setSignedIn(true);
+      router.replace("/dashboard");
       router.refresh();
     } catch {
       notify.error("Something went wrong. Please try again.");
@@ -37,6 +40,8 @@ export function LoginForm({ initialEmail = "" }: { initialEmail?: string }) {
       setLoading(false);
     }
   }
+
+  if (signedIn) return <DashboardSkeleton fullScreen />;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">

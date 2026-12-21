@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { getSession, type SessionUser } from "@/lib/auth";
+import { platformPagePermission } from "@/lib/platform-page-access";
 
 /**
  * Server-side guard shared by every platform-control screen. Keeping this in
@@ -10,6 +12,8 @@ export async function requirePlatformAdmin(): Promise<SessionUser> {
   const session = await getSession();
   if (!session) redirect("/login");
   if (session.role !== "SUPER_ADMIN") redirect("/dashboard");
+  const permission = platformPagePermission((await headers()).get("x-pathname") ?? "");
+  if (permission && !hasPlatformPermission(session, permission)) redirect("/dashboard");
   return session;
 }
 
@@ -19,8 +23,17 @@ export function hasPlatformPermission(
   permissionId: string
 ): boolean {
   if (session.role !== "SUPER_ADMIN") return false;
-  if (!Array.isArray(session.platformPermissions)) return true;
+  if (!Array.isArray(session.platformPermissions)) return false;
   return session.platformPermissions.includes(permissionId);
+}
+
+/** Only platform owners can provision staff or change platform roles. */
+export function isPlatformOwner(
+  session: Pick<SessionUser, "role" | "platformRoleKey" | "platformPermissions">
+) {
+  return session.role === "SUPER_ADMIN" && session.platformRoleKey === "super_admin" &&
+    Boolean(session.platformPermissions?.includes("platform.staff.manage")) &&
+    Boolean(session.platformPermissions?.includes("platform.rbac.manage"));
 }
 
 /** Server-page guard that requires both SUPER_ADMIN role and a granular permission. */
