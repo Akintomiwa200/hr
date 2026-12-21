@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Card } from "@/components/ui";
+import { Sheet } from "@/components/ui/sheet";
 import { DashboardPricingCards } from "@/components/subscription/pricing-cards";
 import { notify, readApiError } from "@/lib/toast";
 import { useAppEvents, useRealtimeStatus } from "@/hooks/use-app-events";
@@ -61,6 +62,8 @@ export function SubscriptionModule({
   });
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [billingEmail, setBillingEmail] = useState(initial.billingEmail ?? "");
+  const [couponCode, setCouponCode] = useState("");
+  const [quote, setQuote] = useState<{ planId: SubscriptionPlanId; baseMinor: number; discountMinor: number; creditMinor: number; payableMinor: number; offerName: string | null } | null>(null);
   const [live, setLive] = useState(false);
   const [lastSynced, setLastSynced] = useState<Date | null>(null);
   const [pendingPayment, setPendingPayment] =
@@ -83,6 +86,11 @@ export function SubscriptionModule({
     );
     setLastSynced(new Date());
   }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh().catch(() => undefined); }, 15000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
 
   useRealtimeStatus(setLive);
 
@@ -148,6 +156,41 @@ export function SubscriptionModule({
     }
   }
 
+  async function subscribeWithCard(planId: SubscriptionPlanId) {
+    setBusyPlan(planId);
+    try {
+      const res = await fetch("/api/subscription/card-checkout", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId, code: couponCode.trim() || undefined }),
+      });
+      if (!res.ok) { notify.error(await readApiError(res, "Could not start card checkout")); return; }
+      const data = await res.json() as { checkoutUrl?: string; completed?: boolean };
+      if (data.completed) {
+        notify.success("Subscription activated using your credit or discount.");
+        setQuote(null);
+        setCouponCode("");
+        await refresh();
+        router.refresh();
+      } else if (data.checkoutUrl) {
+        window.location.assign(data.checkoutUrl);
+      }
+    } catch { notify.error("Could not start card checkout."); }
+    finally { setBusyPlan(null); }
+  }
+
+  async function reviewCardCheckout(planId: SubscriptionPlanId) {
+    setBusyPlan(planId);
+    try {
+      const res = await fetch("/api/subscription/card-quote", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId, code: couponCode.trim() || undefined }),
+      });
+      if (!res.ok) { notify.error(await readApiError(res, "Could not calculate checkout")); return; }
+      setQuote({ ...(await res.json()), planId });
+    } catch { notify.error("Could not calculate checkout."); }
+    finally { setBusyPlan(null); }
+  }
+
   async function changePlan(planId: SubscriptionPlanId) {
     if (!canManage || planId === subscription.planId) return;
     if (planId === "free") {
@@ -155,7 +198,8 @@ export function SubscriptionModule({
       return;
     }
     if (isPaidPlan(planId)) {
-      await subscribeViaSelar(planId);
+      if (subscription.cardPaymentsAvailable) await reviewCardCheckout(planId);
+      else await subscribeViaSelar(planId);
       return;
     }
     // Enterprise / trial — legacy manual assignment path.
@@ -236,14 +280,6 @@ export function SubscriptionModule({
                     : ""}
                 </span>
               )}
-              <span
-                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-full ${
-                  live ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500"
-                }`}
-              >
-                <Radio className={`w-3 h-3 ${live ? "text-emerald-500" : ""}`} />
-                {live ? "Live sync" : "Reconnecting…"}
-              </span>
             </div>
             <p className="text-sm text-gray-500">
               {subscription.companyName} · {formatPlanPrice(getPlan(subscription.planId))}
@@ -259,19 +295,10 @@ export function SubscriptionModule({
                 Renews {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
               </p>
             )}
-            {lastSynced && (
-              <p className="text-[11px] text-gray-400 mt-1">
-                Last synced {lastSynced.toLocaleTimeString()}
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl text-sm font-medium">
-            <Zap className="w-4 h-4" />
-            Same plans as marketing — always in sync
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-gray-100 p-4">
             <div className="flex items-center gap-2 text-gray-500 text-xs font-medium mb-1">
               <Users className="w-3.5 h-3.5" />
@@ -309,27 +336,53 @@ export function SubscriptionModule({
               </p>
             )}
           </div>
-          <div className="rounded-xl border border-gray-100 p-4">
-            <p className="text-xs font-medium text-gray-500 mb-1">Real-time</p>
-            <p className="text-sm text-gray-700 leading-relaxed">
-              Plan changes broadcast instantly to all admins, dashboards, and platform billing.
-            </p>
-          </div>
         </div>
       </Card>
 
       <div>
-        <div className="text-center max-w-2xl mx-auto mb-8">
-          <h2 className="text-[22px] font-bold text-gray-900 tracking-tight">
-            Affordable Plans for Every Business
+        <div className="mb-6">
+          <h2 className="text-xl font-semibold text-gray-900 tracking-tight">
+            Subscription plans
           </h2>
           <p className="mt-2 text-sm text-gray-500">
             {canManage
-              ? "Select a plan below — pricing matches the public site and updates live across your org."
-              : "Your organization’s available plans (view only)."}
+              ? "Choose a plan to review your checkout."
+              : "Plans available to your organization."}
           </p>
         </div>
 
+        {canManage && subscription.cardPaymentsAvailable && <div className="mb-6 rounded-xl border border-gray-200 bg-white px-4 py-3">
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold text-gray-800">Coupon and billing credit</summary>
+            <p className="mt-3 text-sm text-gray-600">Available credit ₦{formatNairaAmount(subscription.creditBalanceMinor / 100)}</p>
+            <label className="mt-3 block max-w-sm text-sm font-medium text-gray-700">Coupon code
+              <input value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} placeholder="Enter code" className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-normal" />
+            </label>
+            <p className="mt-2 text-xs text-gray-500">Eligible discounts and credit are included when you review checkout.</p>
+          </details>
+          {isPaidPlan(subscription.planId) && <button type="button" disabled={!!busyPlan} onClick={() => void reviewCardCheckout(subscription.planId)}
+            className="mt-4 rounded-lg border border-violet-200 px-3 py-2 text-sm font-semibold text-violet-700 disabled:opacity-50">Renew current plan</button>}
+        </div>}
+        <Sheet open={!!quote} onClose={() => { if (!busyPlan) setQuote(null); }} title="Review subscription"
+          description="Check the amount before continuing to secure card checkout.">
+          {quote && <div className="space-y-4 p-6">
+            <h3 className="text-lg font-semibold text-gray-900">{getPlan(quote.planId).name} plan</h3>
+            <dl className="space-y-3 text-sm">
+              {[
+                ["Monthly price", quote.baseMinor],
+                [quote.offerName ?? "Discount", -quote.discountMinor],
+                ["Available credit applied", -quote.creditMinor],
+              ].map(([label, amount]) => <div key={String(label)} className="flex justify-between gap-3 text-gray-600">
+                <dt>{label}</dt><dd className="font-medium">{Number(amount) < 0 ? "−" : ""}₦{formatNairaAmount(Math.abs(Number(amount)) / 100)}</dd>
+              </div>)}
+              <div className="flex justify-between border-t border-gray-200 pt-3 text-base font-bold text-gray-900"><dt>Amount due</dt><dd>₦{formatNairaAmount(quote.payableMinor / 100)}</dd></div>
+            </dl>
+            <p className="text-xs text-gray-500">The final amount is recalculated when checkout starts. Card details are entered on Paystack.</p>
+            <button disabled={!!busyPlan} onClick={() => void subscribeWithCard(quote.planId)} className="w-full rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+              {busyPlan ? "Starting checkout…" : quote.payableMinor ? "Continue to card payment" : "Activate plan"}
+            </button>
+          </div>}
+        </Sheet>
         <DashboardPricingCards
           currentPlanId={subscription.planId}
           canManage={canManage}
@@ -343,11 +396,6 @@ export function SubscriptionModule({
           </p>
         )}
 
-        <p className="text-xs text-gray-400 mt-6 flex items-center justify-center gap-1">
-          <Loader2 className="w-3 h-3" />
-          Paid plans are billed securely through Selar; changes sync via SSE to all connected
-          sessions
-        </p>
       </div>
     </div>
   );

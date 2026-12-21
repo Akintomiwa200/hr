@@ -13,6 +13,7 @@ import { broadcastAppEvent } from "@/lib/realtime-broadcast";
 import { isCompanyAdmin, isSuperAdmin, normalizeRole } from "@/lib/roles";
 import { notifyCompanyUsers } from "@/lib/notifications";
 import { audit } from "@/lib/audit";
+import { paystackConfigured } from "@/lib/billing-promotions";
 
 export async function GET() {
   const session = await getSession();
@@ -54,10 +55,10 @@ export async function PATCH(request: NextRequest) {
   }
 
   const paidPlan = isPaidPlan(body.planId);
-  if (paidPlan && selarConfigured()) {
+  if (paidPlan && (selarConfigured() || paystackConfigured())) {
     return NextResponse.json(
       {
-        error: `${getPlan(body.planId).name} is billed through the Selar checkout. Use the secure checkout link instead.`,
+        error: `${getPlan(body.planId).name} requires secure checkout.`,
       },
       { status: 400 }
     );

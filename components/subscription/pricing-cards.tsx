@@ -14,9 +14,11 @@ import {
 function FeatureList({
   features,
   light,
+  dashboard,
 }: {
   features: string[];
   light?: boolean;
+  dashboard?: boolean;
 }) {
   return (
     <ul className="space-y-3.5 flex-1">
@@ -24,11 +26,11 @@ function FeatureList({
         <li key={feature} className="flex items-start gap-3">
           <span
             className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-              light ? "bg-white/20" : "bg-[#8B94F6]/10"
+              light ? "bg-white/20" : dashboard ? "bg-slate-100" : "bg-[#8B94F6]/10"
             }`}
           >
             <Check
-              className={`w-3 h-3 ${light ? "text-white" : "text-[#8B94F6]"}`}
+              className={`w-3 h-3 ${light ? "text-white" : dashboard ? "text-slate-600" : "text-[#8B94F6]"}`}
               strokeWidth={3}
             />
           </span>
@@ -49,12 +51,14 @@ function PricingCardShell({
   plan,
   children,
   isCurrent,
+  dashboard,
 }: {
   plan: SubscriptionPlan;
   children: React.ReactNode;
   isCurrent?: boolean;
+  dashboard?: boolean;
 }) {
-  const highlighted = plan.highlighted;
+  const highlighted = plan.highlighted && !dashboard;
   const compareAt = formatCompareAtPrice(plan);
 
   return (
@@ -63,10 +67,10 @@ function PricingCardShell({
         highlighted
           ? "bg-[#8B94F6] text-white shadow-xl shadow-[#8B94F6]/25 md:scale-[1.02] md:-my-2"
           : "bg-white border border-gray-200 shadow-sm"
-      } ${isCurrent ? "ring-2 ring-emerald-500 ring-offset-2" : ""}`}
+      } ${isCurrent && !dashboard ? "ring-2 ring-emerald-500 ring-offset-2" : ""}`}
     >
       {isCurrent ? (
-        <span className="absolute top-4 right-4 text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full bg-emerald-500 text-white">
+        <span className={dashboard ? "absolute top-4 right-4 rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700" : "absolute top-4 right-4 text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full bg-emerald-500 text-white"}>
           Current
         </span>
       ) : null}
@@ -86,7 +90,7 @@ function PricingCardShell({
         {compareAt ? (
           <p className={`text-[13px] ${highlighted ? "text-white/70" : "text-gray-400"}`}>
             <span className="line-through">{compareAt}</span>{" "}
-            <span className={highlighted ? "text-white/90" : "text-gray-500"}>Save 50%</span>
+            <span className={highlighted ? "text-white/90" : "text-gray-500"}>Save {Math.round((1 - plan.priceMonthly / (plan.compareAtPrice || plan.priceMonthly)) * 100)}%</span>
           </p>
         ) : null}
         <div className="mt-2 flex items-baseline gap-0.5">
@@ -110,7 +114,7 @@ function PricingCardShell({
         </div>
       </div>
 
-      <FeatureList features={plan.features} light={highlighted} />
+      <FeatureList features={plan.features} light={highlighted} dashboard={dashboard} />
       <div className="mt-8">{children}</div>
     </div>
   );
@@ -159,7 +163,7 @@ export function DashboardPricingCards({
         const highlighted = plan.highlighted;
 
         return (
-          <PricingCardShell key={plan.id} plan={plan} isCurrent={isCurrent}>
+          <PricingCardShell key={plan.id} plan={plan} isCurrent={isCurrent} dashboard>
             <button
               type="button"
               disabled={!canManage || isCurrent || loading}
@@ -168,8 +172,8 @@ export function DashboardPricingCards({
                 isCurrent
                   ? "bg-gray-100 text-gray-500"
                   : highlighted
-                    ? "bg-white text-[#8B94F6] hover:bg-gray-50"
-                    : "bg-[#8B94F6] text-white hover:bg-[#7a83e8]"
+                    ? "bg-slate-900 text-white hover:bg-slate-700"
+                    : "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
               }`}
             >
               {loading ? (

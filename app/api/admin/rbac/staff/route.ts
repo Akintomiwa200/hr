@@ -60,17 +60,18 @@ export async function POST(request: NextRequest) {
     ...(targetRole ? { platformRoleId: targetRole.id } : {}),
   };
 
-  const created = await prisma.user.create({
-    data: {
-      email,
-      passwordHash,
-      role: "SUPER_ADMIN",
-      companyId: null,
-      isActive: true,
-      preferences: JSON.stringify(prefs),
-    },
-    select: { id: true, email: true },
+  const created = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(731904218)::text`;
+    const currentRole = await tx.roleDefinition.findFirst({
+      where: { ...buildPlatformRoleWhere(), id: roleId, isActive: true },
+    });
+    if (!currentRole || !isAssignablePlatformStaffRole(currentRole)) return null;
+    return tx.user.create({
+      data: { email, passwordHash, role: "SUPER_ADMIN", companyId: null, isActive: true, preferences: JSON.stringify(prefs) },
+      select: { id: true, email: true },
+    });
   });
+  if (!created) return badRequest("This role changed. Refresh and select it again.");
 
   await audit({
     actor: session,

@@ -60,7 +60,7 @@ export type SupportTicketDTO = {
   number: number;
   companyId: string;
   companyName: string;
-  authorId: string;
+  authorId: string | null;
   authorName: string;
   subject: string;
   description: string;
@@ -78,7 +78,7 @@ export type SupportTicketDTO = {
 export type SupportMessageDTO = {
   id: string;
   ticketId: string;
-  authorId: string;
+  authorId: string | null;
   authorName: string;
   authorRole: string;
   body: string;
@@ -116,7 +116,7 @@ export function resolveUserName(user: NameUser) {
 export function serializeSupportTicket(
   ticket: SupportTicket & {
     company: { name: string };
-    author: NameUser;
+    author: NameUser | null;
     assignee: NameUser | null;
     _count?: { messages: number };
   }
@@ -127,7 +127,7 @@ export function serializeSupportTicket(
     companyId: ticket.companyId,
     companyName: ticket.company.name,
     authorId: ticket.authorId,
-    authorName: resolveUserName(ticket.author),
+    authorName: ticket.author ? resolveUserName(ticket.author) : ticket.authorLabel ?? "Former account",
     subject: ticket.subject,
     description: ticket.description,
     category: ticket.category,
@@ -143,14 +143,15 @@ export function serializeSupportTicket(
 }
 
 export function serializeSupportMessage(
-  message: SupportMessage & { author: NameUser }
+  message: SupportMessage & { author: NameUser | null }
 ): SupportMessageDTO {
-  const role = message.author.role ? normalizeRole(message.author.role) : null;
+  const authorRole = message.author?.role ?? message.authorRole;
+  const role = authorRole ? normalizeRole(authorRole) : null;
   return {
     id: message.id,
     ticketId: message.ticketId,
     authorId: message.authorId,
-    authorName: resolveUserName(message.author),
+    authorName: message.author ? resolveUserName(message.author) : message.authorLabel ?? "Former account",
     authorRole: role ? (role === "SUPER_ADMIN" ? "Support" : role) : "Support",
     body: message.body,
     createdAt: message.createdAt.toISOString(),

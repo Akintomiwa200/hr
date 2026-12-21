@@ -79,18 +79,20 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const created = await prisma.roleDefinition.create({
-    data: {
-      companyId: null,
-      baseRole: "SUPER_ADMIN",
-      name,
-      label,
-      description,
-      permissions: serializePermissions(initialPermissions),
-      isCustom: true,
-      isActive: true,
-    },
+  const created = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(731904218)::text`;
+    const duplicate = await tx.roleDefinition.findFirst({
+      where: { ...buildPlatformRoleWhere(), name }, select: { id: true },
+    });
+    if (duplicate) return null;
+    return tx.roleDefinition.create({
+      data: {
+        companyId: null, baseRole: "SUPER_ADMIN", name, label, description,
+        permissions: serializePermissions(initialPermissions), isCustom: true, isActive: true,
+      },
+    });
   });
+  if (!created) return badRequest("A platform role with that key already exists.");
 
   await audit({
     actor: session,

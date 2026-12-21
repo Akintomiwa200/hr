@@ -1,6 +1,7 @@
 import type { Company, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getPlan, type SubscriptionPlanId } from "@/lib/subscription-plans";
+import { paystackConfigured } from "@/lib/billing-promotions";
 
 const TRIAL_DAYS = 7;
 
@@ -25,6 +26,9 @@ export type CompanySubscription = {
   lockedAt: string | null;
   daysLeftInTrial: number | null;
   canAddEmployees: boolean;
+  cardPaymentsAvailable: boolean;
+  creditBalanceMinor: number;
+  paymentCards: { id: string; brand: string; last4: string; expiryMonth: string | null; expiryYear: string | null }[];
 };
 
 function addDays(date: Date, days: number) {
@@ -59,9 +63,11 @@ export async function getCompanySubscription(
 
   const plan = getPlan(company.plan);
   const status = normalizeSubscriptionStatus(company.subscriptionStatus, company.plan);
-  const employeeCount = await prisma.employee.count({
-    where: { user: { companyId: company.id } },
-  });
+  const [employeeCount, wallet, paymentCards] = await Promise.all([
+    prisma.employee.count({ where: { user: { companyId: company.id } } }),
+    prisma.billingWallet.findUnique({ where: { companyId }, select: { balanceMinor: true } }),
+    prisma.billingCard.findMany({ where: { companyId }, select: { id: true, brand: true, last4: true, expiryMonth: true, expiryYear: true } }),
+  ]);
 
   return {
     companyId: company.id,
@@ -84,6 +90,9 @@ export async function getCompanySubscription(
     lockedAt: company.lockedAt?.toISOString() ?? null,
     daysLeftInTrial: status === "TRIAL" ? daysUntil(company.trialEndsAt) : null,
     canAddEmployees: employeeCount < plan.maxEmployees && company.isActive && !company.isLocked,
+    cardPaymentsAvailable: paystackConfigured(),
+    creditBalanceMinor: wallet?.balanceMinor ?? 0,
+    paymentCards,
   };
 }
 

@@ -2,7 +2,7 @@
  * Generated requests are never cached. Mutations are queued in IndexedDB by
  * components/providers/pwa-provider.tsx and replayed when the network returns.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `smart-hr-static-${VERSION}`;
 const PAGE_CACHE = `smart-hr-pages-${VERSION}`;
 const API_CACHE = `smart-hr-api-${VERSION}`;
@@ -121,6 +121,9 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Administrative screens and billing records must always come from the server.
+  if (url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/") ||
+      url.pathname.startsWith("/settings/subscription") || url.pathname.startsWith("/api/subscription")) return;
   if (url.pathname.startsWith("/_next/webpack-hmr") || url.pathname.startsWith("/api/events")) {
     return;
   }

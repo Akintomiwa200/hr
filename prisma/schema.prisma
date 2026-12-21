@@ -627,6 +627,72 @@ model Transaction {
   @@index([status, happenedAt])
 }
 
+// Platform promotions and credit are denominated in kobo (NGN).
+model BillingPromotion {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  kind          String
+  valueType     String
+  value         Int
+  planId        String?
+  companyId     String?
+  companyIds    String[] @default([])
+  maxUses       Int?
+  uses          Int      @default(0)
+  active        Boolean  @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@index([active, expiresAt])
+}
+
+model BillingWallet {
+  companyId    String @id
+  balanceMinor Int    @default(0)
+  updatedAt    DateTime @updatedAt
+}
+
+model BillingCreditEntry {
+  id          String   @id @default(cuid())
+  companyId   String
+  amountMinor Int
+  reason      String
+  reference   String   @unique
+  createdAt   DateTime @default(now())
+  @@index([companyId, createdAt])
+}
+
+model BillingCheckout {
+  id            String   @id @default(cuid())
+  reference     String   @unique
+  companyId     String
+  planId        String
+  email         String
+  baseMinor     Int
+  discountMinor Int
+  creditMinor   Int
+  payableMinor  Int
+  promotionId   String?
+  status        String   @default("PENDING")
+  checkoutUrl   String?
+  createdAt     DateTime @default(now())
+  completedAt   DateTime?
+  @@index([companyId, createdAt])
+}
+
+model BillingCard {
+  id         String   @id @default(cuid())
+  companyId  String
+  fingerprint String
+  brand      String
+  last4      String
+  expiryMonth String?
+  expiryYear String?
+  updatedAt  DateTime @updatedAt
+  @@unique([companyId, fingerprint])
+}
+
 /// *
 ///  * Company audit trail: actions performed across every module. Written by the
 ///  * API routes via lib/audit.ts and surfaced on /reports/audit.
@@ -1897,7 +1963,8 @@ model SupportTicket {
   id          String           @id @default(cuid())
   number      Int              @default(autoincrement())
   companyId   String
-  authorId    String
+  authorId    String?
+  authorLabel String?
   subject     String
   description String
   category    String           @default("Other")
@@ -1909,7 +1976,7 @@ model SupportTicket {
   updatedAt   DateTime         @updatedAt
   messages    SupportMessage[]
   assignee    User?            @relation("SupportTicketsAssigned", fields: [assigneeId], references: [id])
-  author      User             @relation("SupportTicketsAuthored", fields: [authorId], references: [id])
+  author      User?            @relation("SupportTicketsAuthored", fields: [authorId], references: [id], onDelete: SetNull)
   company     Company          @relation(fields: [companyId], references: [id])
 
   @@index([companyId, status])
@@ -1919,10 +1986,12 @@ model SupportTicket {
 model SupportMessage {
   id        String        @id @default(cuid())
   ticketId  String
-  authorId  String
+  authorId  String?
+  authorLabel String?
+  authorRole String?
   body      String
   createdAt DateTime      @default(now())
-  author    User          @relation(fields: [authorId], references: [id])
+  author    User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
   ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   @@index([ticketId, createdAt])

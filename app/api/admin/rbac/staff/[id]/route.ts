@@ -28,6 +28,39 @@ import { broadcastAppEvent } from "@/lib/realtime-broadcast";
 
 type LifecycleAction = "activate" | "deactivate" | "archive" | "restore";
 
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await requireSession();
+  if (!session) return unauthorized();
+  if (!isPlatformOwner(session) || !hasPlatformPermission(session, "platform.staff.manage")) return forbidden();
+  const { id } = await params;
+  if (id === session.id) return badRequest("You cannot delete your own account.");
+  const snapshot = await getPlatformRbacSnapshot();
+  const member = snapshot.staff.find((staff) => staff.id === id);
+  if (!member) return notFound();
+  if (member.isRootAccess || member.roleName === "super_admin") return badRequest("Platform owner accounts cannot be deleted through staff management.");
+  const target = await prisma.user.findFirst({ where: { id, role: "SUPER_ADMIN", companyId: null }, select: { email: true } });
+  if (!target) return notFound();
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.supportTicket.updateMany({ where: { authorId: id }, data: { authorLabel: member.name } });
+      await tx.supportMessage.updateMany({ where: { authorId: id }, data: { authorLabel: member.name, authorRole: "SUPER_ADMIN" } });
+      await tx.user.delete({ where: { id, role: "SUPER_ADMIN", companyId: null } });
+    });
+  } catch (error) {
+    console.error("Failed to permanently delete platform staff", error);
+    return NextResponse.json({ error: "Related records prevented deletion. The account was left unchanged." }, { status: 409 });
+  }
+  await audit({ actor: session, module: "platform-rbac", action: "DELETE", entityId: id, entityLabel: target.email, meta: { permanent: true } });
+  revalidatePath("/admin/control/permissions");
+  revalidatePath("/admin/control/staff");
+  broadcastAppEvent("settings_updated", { source: "platform_rbac", userId: id });
+  return NextResponse.json({ ok: true });
+}
+
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -121,8 +154,7 @@ export async function PATCH(
   }
 
   const prefs = parseUserPreferences(target.preferences);
-  let nextRoleId =
-    typeof prefs.platformRoleId === "string" ? prefs.platformRoleId : targetDTO?.roleId ?? null;
+  let nextRoleId = targetDTO?.roleId ?? null;
   let nextRoleLabel = targetDTO?.roleLabel ?? "Super Admin";
   let nextRolePerms = targetDTO
     ? currentSnapshot.roles.find((r) => r.id === targetDTO.roleId)?.permissions ??
@@ -219,10 +251,15 @@ export async function PATCH(
     if (body.password.length < 8) return badRequest("Password must be at least 8 characters long.");
     profileData.passwordHash = await bcrypt.hash(body.password, 12);
   }
-  await prisma.user.update({
-    where: { id: target.id },
-    data: { ...profileData, preferences: JSON.stringify(prefs) },
+  const updated = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(731904218)::text`;
+    if (nextRoleId) {
+      const role = await tx.roleDefinition.findFirst({ where: { ...buildPlatformRoleWhere(), id: nextRoleId, isActive: true } });
+      if (!role || !isAssignablePlatformStaffRole(role)) return null;
+    }
+    return tx.user.update({ where: { id: target.id }, data: { ...profileData, preferences: JSON.stringify(prefs) } });
   });
+  if (!updated) return badRequest("This role changed. Refresh and select it again.");
 
   await audit({
     actor: session,

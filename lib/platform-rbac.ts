@@ -644,6 +644,54 @@ export function mapPlatformPermissionsToNavIds(permissionIds: string[]): string[
   return Array.from(navIds);
 }
 
+function rolePermissionSignature(value: string | null) {
+  const parsed = parseStoredPermissions(value);
+  return parsed ? JSON.stringify([...parsed].sort()) : JSON.stringify({ raw: value });
+}
+
+/**
+ * Repair equivalent platform rows created before the platform-only unique index
+ * existed. Keep differing definitions intact so access is never silently changed.
+ */
+async function reconcileDuplicatePlatformRoles() {
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(731904218)::text`;
+    await tx.$queryRaw`SELECT id FROM "RoleDefinition" WHERE "companyId" IS NULL AND "baseRole" = 'SUPER_ADMIN' FOR UPDATE`;
+    const rows = await tx.roleDefinition.findMany({
+      where: { companyId: null, baseRole: "SUPER_ADMIN" },
+      orderBy: [{ isCustom: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    });
+    const users = await tx.user.findMany({
+      where: { role: "SUPER_ADMIN", companyId: null, preferences: { not: null } },
+      select: { id: true, preferences: true },
+    });
+    const kept: typeof rows = [];
+    for (const row of rows) {
+      const canonical = kept.find(role =>
+        role.name === row.name && role.label === row.label &&
+        role.isCustom === row.isCustom && role.isActive === row.isActive &&
+        rolePermissionSignature(role.permissions) === rolePermissionSignature(row.permissions)
+      );
+      if (!canonical) { kept.push(row); continue; }
+
+      for (const user of users) {
+        const prefs = parseUserPreferences(user.preferences);
+        if (prefs.platformRoleId !== row.id) continue;
+        prefs.platformRoleId = canonical.id;
+        await tx.user.update({ where: { id: user.id }, data: { preferences: JSON.stringify(prefs) } });
+        user.preferences = JSON.stringify(prefs);
+      }
+      await tx.employee.updateMany({ where: { roleId: row.id }, data: { roleId: canonical.id } });
+      await tx.roleDefinition.delete({ where: { id: row.id } });
+      await tx.auditLog.create({ data: {
+        actorName: "Platform role maintenance", action: "UPDATE", module: "platform-rbac",
+        entityId: canonical.id, entityLabel: canonical.label,
+        meta: { source: "duplicate_role_repair", mergedRoleId: row.id },
+      } });
+    }
+  }, { timeout: 30000 });
+}
+
 /**
  * Ensures built-in platform role definitions exist inside `RoleDefinition`
  * (`companyId: null, baseRole: "SUPER_ADMIN"`). Idempotent and safe to call
@@ -657,10 +705,17 @@ export async function ensureDefaultPlatformRoles() {
   const existingNames = new Set(existing.map((r) => r.name));
 
   const missing = DEFAULT_PLATFORM_ROLES.filter((seed) => !existingNames.has(seed.name));
-  if (missing.length > 0) {
-    await prisma.$transaction(
-      missing.map((seed) =>
-        prisma.roleDefinition.create({
+  if (existingNames.size !== existing.length) await reconcileDuplicatePlatformRoles();
+  if (!missing.length) return;
+  await prisma.$transaction(async (tx) => {
+    // Platform roles have no company ID. Serialize seeders across app instances.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(731904218)::text`;
+    const rows = await tx.roleDefinition.findMany({
+      where: { companyId: null, baseRole: "SUPER_ADMIN" }, select: { name: true },
+    });
+    const names = new Set(rows.map(row => row.name));
+    for (const seed of DEFAULT_PLATFORM_ROLES.filter(role => !names.has(role.name))) {
+        await tx.roleDefinition.create({
           data: {
             companyId: null,
             baseRole: "SUPER_ADMIN",
@@ -671,10 +726,9 @@ export async function ensureDefaultPlatformRoles() {
             isCustom: false,
             isActive: true,
           },
-        })
-      )
-    );
-  }
+        });
+    }
+  });
 }
 
 export async function listPlatformRoleRows() {
@@ -789,7 +843,7 @@ export async function getPlatformRbacSnapshot(): Promise<PlatformRbacSnapshot> {
 
   const roleById = new Map(roleRows.map((row) => [row.id, row]));
   const rootRole =
-    roleRows.find((row) => row.name === ROOT_PLATFORM_ROLE_KEY) ?? roleRows[0] ?? null;
+    roleRows.find((row) => row.name === ROOT_PLATFORM_ROLE_KEY) ?? null;
   const memberCounts = new Map<string, number>();
 
   const staff: PlatformStaffMemberDTO[] = staffRows.map((member) => {
